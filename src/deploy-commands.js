@@ -14,7 +14,13 @@ if (faltando.length > 0) {
 const commands = [
   new SlashCommandBuilder()
     .setName('ping')
-    .setDescription('Responde com Pong!')
+    .setDescription('Responde com Pong!'),
+  new SlashCommandBuilder()
+    .setName('entrar')
+    .setDescription('Entra no seu canal de voz e toca um som'),
+  new SlashCommandBuilder()
+    .setName('sair')
+    .setDescription('Sai do canal de voz'),
 ].map((cmd) => cmd.toJSON()); // converte cada builder no formato que a API espera
 
 // 2. Cliente REST com o token do bot
