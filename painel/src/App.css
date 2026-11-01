@@ -30,12 +30,28 @@
   color: var(--muted);
 }
 
-.erro {
+/* mensagem no topo que aparece e some (erro, sucesso ou aviso do bot) */
+.mensagem {
   padding: 10px 14px;
   border-radius: var(--radius);
   font-size: 0.875rem;
+}
+
+.mensagem-erro {
   color: var(--danger);
   background: var(--danger-bg);
+}
+
+.mensagem-sucesso {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+
+/* neutro: é um acontecimento do bot, não um erro de quem está usando */
+.mensagem-aviso {
+  color: var(--text);
+  background: var(--hover);
+  border: 1px solid var(--border);
 }
 
 /* estado vazio: ícone grande + mensagem + dica */
@@ -425,4 +441,142 @@
   .painel button:active:not(:disabled) {
     transform: none;
   }
+}
+
+/* ---------- avisos e playlist (Etapa 7B) ---------- */
+
+/* botão com ícone + texto (ações da playlist) */
+.painel .botao-texto {
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+/* o texto do botão corta com "…" (o título da música pode ser longo) */
+.botao-texto-rotulo {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.playlist {
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.playlist-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.playlist .rotulo {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.playlist-cabecalho .titulo {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.playlist-previa {
+  margin: 14px 0;
+  padding-left: 22px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.playlist-previa li {
+  padding: 2px 0;
+}
+
+.playlist-previa .titulo {
+  font-weight: 400;
+  color: var(--text);
+}
+
+.playlist-previa .aviso {
+  list-style: none;
+  margin-left: -22px;
+  font-size: 0.8125rem;
+}
+
+.playlist-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* "Só esta música" ocupa o espaço que sobrar; "Adicionar todas" fica do tamanho do texto */
+.playlist-acoes .botao-texto:first-child:not(:last-child) {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+/* ---------- login (Etapa 8B) ---------- */
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.conta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.conta span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.conta a {
+  color: var(--muted);
+}
+
+.conta a:hover {
+  color: var(--text);
+}
+
+/* o botão de login é um link (quem faz o login é o servidor), com cara de botão.
+   A cor é a do Discord: deixa claro pra onde a pessoa vai. */
+.botao-discord {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 12px;
+  padding: 10px 20px;
+  border-radius: var(--radius);
+  background: #5865f2;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity 0.15s;
+}
+
+.botao-discord:hover {
+  opacity: 0.9;
+}
+
+.vazio .botao-texto {
+  margin-top: 12px;
 }

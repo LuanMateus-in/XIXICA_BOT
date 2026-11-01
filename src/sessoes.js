@@ -1,25 +1,25 @@
-// Sessões do painel: o "ingresso" que o /painel entrega para cada pessoa.
-// O link leva ?token=..., um valor aleatório e imprevisível. Aqui fica guardado o que ele vale:
-// em qual servidor do Discord entra, como quem, e até quando.
-// Não importa nada do projeto: o index.js cria sessões, o web.js valida, e nenhum dos dois
-// precisa importar o outro.
+// Sessões de login do painel: "quem é você".
+// Depois que o Discord confirma quem a pessoa é (OAuth), o servidor cria uma sessão e grava
+// o token dela num cookie httpOnly. Aqui fica guardado o que o token vale: quem é e até quando.
+// "O que você pode fazer" (estar na call do bot) NÃO fica aqui: é conferido a cada conexão e
+// a cada ação, porque a pessoa pode sair da call com o painel aberto.
+// Não importa nada do projeto: o web.js cria e valida, sem precisar do index.js.
 import { randomBytes } from 'node:crypto';
 
-// Quanto tempo um link vale. Pra testar a expiração, dá pra baixar sem mexer no código:
+// Quanto tempo o login vale. Pra testar a expiração, dá pra baixar sem mexer no código:
 // VALIDADE_SESSAO_MS=60000 no .env (1 minuto).
-export const VALIDADE_SESSAO = Number(process.env.VALIDADE_SESSAO_MS) || 6 * 60 * 60 * 1000; // 6 horas
+export const VALIDADE_SESSAO = Number(process.env.VALIDADE_SESSAO_MS) || 7 * 24 * 60 * 60 * 1000; // 1 semana
 
-// token -> { guildId, userId, nome, expiraEm }
-// Fica na memória: se o bot reiniciar, todos os links param de valer (é só usar /painel de novo).
+// token -> { userId, nome, expiraEm }
+// Fica na memória: se o bot reiniciar, todo mundo precisa entrar com o Discord de novo.
 const sessoes = new Map();
 
-// Cria uma sessão e devolve o token (o que vai no link).
-export function criarSessao({ guildId, userId, nome }) {
+// Cria uma sessão e devolve o token (o que vai no cookie).
+export function criarSessao({ userId, nome }) {
   apagarVencidas();
-  // 24 bytes aleatórios = 192 bits: impossível de adivinhar. base64url não tem + / =,
-  // então vai direto na URL sem precisar escapar.
+  // 24 bytes aleatórios = 192 bits: impossível de adivinhar. base64url: seguro em cookie
   const token = randomBytes(24).toString('base64url');
-  sessoes.set(token, { guildId, userId, nome, expiraEm: Date.now() + VALIDADE_SESSAO });
+  sessoes.set(token, { userId, nome, expiraEm: Date.now() + VALIDADE_SESSAO });
   return token;
 }
 
@@ -35,7 +35,12 @@ export function validarSessao(token) {
   return sessao;
 }
 
-// Links que ninguém mais abriu nunca passam pelo validarSessao: limpa eles de vez em quando
+// Logout: o token deixa de valer na hora (mesmo que alguém ainda tenha o cookie).
+export function apagarSessao(token) {
+  sessoes.delete(token);
+}
+
+// Tokens que ninguém mais usou nunca passam pelo validarSessao: limpa eles de vez em quando
 // (a cada sessão nova), pra o Map não crescer pra sempre.
 function apagarVencidas() {
   const agora = Date.now();

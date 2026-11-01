@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
-import { socket, token } from './socket.js';
+import { socket } from './socket.js';
 import Busca from './Busca.jsx';
 import Fila from './Fila.jsx';
 import { IconeMusica } from './Icones.jsx';
@@ -9,17 +9,27 @@ import './App.css';
 export default function App() {
   const [fila, setFila] = useState(null);       // null = ainda não recebi nada
   const [conectado, setConectado] = useState(false);
-  // mensagem quando o servidor recusa o link (token inválido ou expirado); null = tudo certo
-  const [linkInvalido, setLinkInvalido] = useState(null);
-  const [erro, setErro] = useState(null);       // mensagem de erro de uma ação (some sozinha)
-  const timerErro = useRef(null);               // useRef: guarda o timer sem redesenhar a tela
+  // quem está logado: undefined = ainda perguntando ao servidor; null = não logado; { nome }
+  const [usuario, setUsuario] = useState(undefined);
+  // o /auth/eu não respondeu (bot fora do ar): mostra "tentar de novo" em vez do login
+  const [semResposta, setSemResposta] = useState(false);
+  // a conexão foi recusada porque a pessoa não está na call do bot: a mensagem do servidor, ou null
+  const [foraDaCall, setForaDaCall] = useState(null);
+  // mensagem que aparece no topo e some sozinha: { texto, tipo } ou null. Tipos:
+  //   'erro'    -> uma ação SUA falhou (vermelho)
+  //   'sucesso' -> uma ação sua deu certo e vale confirmar (verde, ex.: "25 músicas adicionadas")
+  //   'aviso'   -> um acontecimento do bot pra todo mundo (neutro, ex.: "não consegui tocar X")
+  const [mensagem, setMensagem] = useState(null);
+  const timerMensagem = useRef(null);           // useRef: guarda o timer sem redesenhar a tela
 
-  // mostra o erro por 4 segundos; um erro novo reinicia a contagem
-  function mostrarErro(mensagem) {
-    clearTimeout(timerErro.current);
-    setErro(mensagem);
-    timerErro.current = setTimeout(() => setErro(null), 4000);
+  // mostra por 4 segundos; uma mensagem nova substitui a anterior e reinicia a contagem
+  function mostrarMensagem(texto, tipo) {
+    clearTimeout(timerMensagem.current);
+    setMensagem({ texto, tipo });
+    timerMensagem.current = setTimeout(() => setMensagem(null), 4000);
   }
+  const mostrarErro = (texto) => mostrarMensagem(texto, 'erro');
+  const mostrarSucesso = (texto) => mostrarMensagem(texto, 'sucesso');
 
   // Pede uma ação ao bot e devolve uma Promise com a resposta (o acknowledgement do servidor).
   // Deu certo: resolve com a resposta ({ ok: true, ...dados }).
@@ -70,16 +80,16 @@ export default function App() {
   }
 
   // ao sair da página, cancela o timer pendente do erro
-  useEffect(() => () => clearTimeout(timerErro.current), []);
+  useEffect(() => () => clearTimeout(timerMensagem.current), []);
 
+  // os ouvintes do socket ficam registrados desde o início; ele só conecta depois do login
   useEffect(() => {
-    if (!token) return;
 
-    // Roda a CADA conexão, inclusive nas reconexões. Não precisa mais pedir pra entrar
-    // na sala: o servidor valida o token, coloca o socket na sala e manda a fila sozinho.
+    // Roda a CADA conexão, inclusive nas reconexões. Não precisa pedir pra entrar na sala:
+    // o servidor confere o login e a call, coloca o socket na sala e manda a fila sozinho.
     function aoConectar() {
       setConectado(true);
-      setLinkInvalido(null);
+      setForaDaCall(null);
     }
     function aoDesconectar() {
       setConectado(false);
@@ -87,22 +97,29 @@ export default function App() {
       // em vez de piscar a fila de antes da queda
       setFila(null);
     }
-    // A conexão foi recusada ou não chegou no bot. Dois casos bem diferentes:
-    // - o servidor recusou o token (o middleware manda data.sessao): o link não vale mais,
-    //   e o Socket.IO NÃO tenta de novo. A pessoa precisa de um link novo.
+    // A conexão foi recusada ou não chegou no bot:
+    // - o servidor recusou (o middleware manda data.motivo). Recusa NÃO reconecta sozinha:
+    //   'login' -> a sessão acabou: volta pro botão "Entrar com Discord";
+    //   'call'  -> logado, mas fora da call do bot: mostra a mensagem e um "Tentar de novo";
     // - o bot está fora do ar (erro de rede, sem data): o Socket.IO continua tentando
     //   sozinho, e a tela segue em "Conectando ao bot...".
     function aoFalharConexao(erro) {
-      if (erro.data?.sessao === 'invalida') setLinkInvalido(erro.message);
+      if (erro.data?.motivo === 'login') setUsuario(null);
+      if (erro.data?.motivo === 'call') setForaDaCall(erro.message);
     }
     function aoReceberFila(estado) {
       setFila(estado);
+    }
+    // acontecimento do bot pra todo mundo (o 'fila' é estado; o 'aviso' só aparece e some)
+    function aoReceberAviso(texto) {
+      mostrarMensagem(texto, 'aviso');
     }
 
     socket.on('connect', aoConectar);
     socket.on('disconnect', aoDesconectar);
     socket.on('connect_error', aoFalharConexao);
     socket.on('fila', aoReceberFila);
+    socket.on('aviso', aoReceberAviso);
 
     // se o socket conectou antes deste efeito rodar, o 'connect' já passou e não vem de novo
     if (socket.connected) aoConectar();
@@ -114,23 +131,69 @@ export default function App() {
       socket.off('disconnect', aoDesconectar);
       socket.off('connect_error', aoFalharConexao);
       socket.off('fila', aoReceberFila);
+      socket.off('aviso', aoReceberAviso);
     };
   }, []);
 
+  // Ao abrir: "estou logado?". O cookie é httpOnly (o JavaScript não lê), então quem
+  // responde é o servidor. Logado: conecta o socket. Não logado (401): mostra o botão de login.
+  useEffect(() => {
+    let cancelado = false; // o StrictMode roda o efeito 2x: só a última resposta vale
+    fetch('/auth/eu')
+      .then(async (resposta) => {
+        if (cancelado) return;
+        if (resposta.status === 401) return setUsuario(null);
+        if (!resposta.ok) return setSemResposta(true);
+        setUsuario(await resposta.json());
+        socket.connect();
+      })
+      .catch(() => !cancelado && setSemResposta(true));
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  // recusa por estar fora da call não reconecta sozinha: a pessoa entra na call e clica aqui
+  function tentarDeNovo() {
+    setForaDaCall(null);
+    socket.connect();
+  }
+
   let conteudo;
-  if (!token) {
+  if (usuario === undefined) {
+    conteudo = semResposta ? (
+      <div className="vazio">
+        <IconeMusica tamanho={36} />
+        <p>Não consegui falar com o bot</p>
+        <p className="aviso">Ele pode estar fora do ar.</p>
+        <button type="button" className="botao-texto" onClick={() => window.location.reload()}>
+          Tentar de novo
+        </button>
+      </div>
+    ) : (
+      <p className="aviso">Carregando...</p>
+    );
+  } else if (usuario === null) {
     conteudo = (
       <div className="vazio">
         <IconeMusica tamanho={36} />
-        <p>Abra o painel pelo seu link</p>
-        <p className="aviso">Use /painel no Discord para receber o link</p>
+        <p>Entre com o Discord para usar o painel</p>
+        <p className="aviso">Você precisa estar na call em que o bot está tocando.</p>
+        {/* um link comum: quem faz o login é o servidor (/auth/login manda pro Discord) */}
+        <a className="botao-discord" href="/auth/login">
+          Entrar com Discord
+        </a>
       </div>
     );
-  } else if (linkInvalido) {
+  } else if (foraDaCall) {
     conteudo = (
       <div className="vazio">
         <IconeMusica tamanho={36} />
-        <p>{linkInvalido}</p>
+        <p>{foraDaCall}</p>
+        <p className="aviso">Entre no canal de voz do bot (ou chame ele com /tocar) e tente de novo.</p>
+        <button type="button" className="botao-texto" onClick={tentarDeNovo}>
+          Tentar de novo
+        </button>
       </div>
     );
   } else if (!conectado) {
@@ -143,7 +206,7 @@ export default function App() {
       <div className="vazio">
         <IconeMusica tamanho={36} />
         <p>O bot não está em nenhuma call</p>
-        <p className="aviso">Use /painel ou /tocar no Discord para chamá-lo</p>
+        <p className="aviso">Use /tocar no Discord para chamá-lo</p>
       </div>
     );
   } else if (!fila.atual && fila.proximas.length === 0) {
@@ -169,11 +232,30 @@ export default function App() {
 
   return (
     <main className="painel">
-      <h1>XIXICA</h1>
-      {erro && <p className="erro" role="alert">{erro}</p>}
+      <header className="topo">
+        <h1>XIXICA</h1>
+        {usuario && (
+          <div className="conta">
+            <span>{usuario.nome}</span>
+            {/* logout: o servidor apaga a sessão e o cookie, e volta pra cá */}
+            <a href="/auth/sair">Sair</a>
+          </div>
+        )}
+      </header>
+      {/* erro: "alert" (o leitor de tela interrompe); sucesso e aviso: "status" (discreto) */}
+      {mensagem && (
+        <p
+          className={`mensagem mensagem-${mensagem.tipo}`}
+          role={mensagem.tipo === 'erro' ? 'alert' : 'status'}
+        >
+          {mensagem.texto}
+        </p>
+      )}
       {/* só com a fila carregada: ao reconectar o socket é novo e os resultados guardados
           no servidor se perdem, então faz sentido a lista da busca sumir junto */}
-      {conectado && fila !== null && <Busca pedir={pedir} naCall={fila.naCall} />}
+      {conectado && fila !== null && (
+        <Busca pedir={pedir} naCall={fila.naCall} aoSucesso={mostrarSucesso} />
+      )}
       {conteudo}
     </main>
   );

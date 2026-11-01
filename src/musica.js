@@ -16,8 +16,14 @@ export function mensagemDeErro(erro) {
   return 'Deu erro ao executar esse comando 😕';
 }
 
-// quantos resultados a busca devolve (um link de playlist pode trazer dezenas de faixas)
+// quantos resultados uma busca por texto devolve
 const MAX_RESULTADOS = 10;
+// Quantas músicas uma playlist pode colocar de uma vez. Uma playlist pode ter centenas de
+// faixas: isso entupiria a fila e cada atualização do painel mandaria a lista inteira.
+export const MAX_POR_PLAYLIST = 100;
+// Tamanho máximo da fila (sem contar a que está tocando). Mesmo com o limite por playlist,
+// várias importações seguidas fariam a fila crescer sem fim.
+export const MAX_FILA = 300;
 
 // converte uma track da lib em dados simples (o que o Discord e o site precisam mostrar)
 export function resumirMusica(track) {
@@ -66,8 +72,13 @@ function conferirUid(track, uidEsperado) {
   }
 }
 
-// Busca no YouTube. Devolve até MAX_RESULTADOS tracks da lib (não os resumos):
-// quem chama decide qual usar (o /tocar pega a primeira; o painel deixa a pessoa escolher).
+// Busca no YouTube (texto ou link). O Lavalink diz o que encontrou, e o retorno diz o tipo:
+//   { tipo: 'busca', tracks }       -> texto ou link de um vídeo: até MAX_RESULTADOS tracks
+//   { tipo: 'playlist', nome, capa, tracks, selecionada }
+//                                   -> link de playlist: todas as faixas (o limite é aplicado
+//                                      ao adicionar). selecionada: a faixa do link, quando ele
+//                                      é um vídeo dentro de playlist (watch?v=X&list=Y); senão null
+// Sempre tracks da lib (não os resumos): quem chama decide o que fazer com elas.
 // requester: quem pediu (vira o "pedida por")
 export async function buscar(player, texto, requester) {
   const resultado = await player.search({ query: texto, source: 'ytsearch' }, requester);
@@ -84,31 +95,67 @@ export async function buscar(player, texto, requester) {
     throw new ErroMusica('O YouTube recusou a busca, tente de novo daqui a pouco');
   }
   if (!resultado.tracks.length) throw new ErroMusica(`Não encontrei nada para "${texto}"`);
-  return resultado.tracks.slice(0, MAX_RESULTADOS);
+
+  if (resultado.loadType === 'playlist') {
+    return {
+      tipo: 'playlist',
+      nome: resultado.playlist?.name ?? 'Playlist sem nome',
+      capa: resultado.playlist?.thumbnail ?? resultado.tracks[0].info.artworkUrl ?? null,
+      tracks: resultado.tracks,
+      selecionada: resultado.playlist?.selectedTrack ?? null,
+    };
+  }
+  return { tipo: 'busca', tracks: resultado.tracks.slice(0, MAX_RESULTADOS) };
 }
 
-// Coloca a música no fim da fila e, se nada estiver tocando, começa a tocar.
-// É a ÚNICA porta de entrada da fila (Discord e painel), então é aqui que cada entrada
-// ganha o seu uid. Devolve o resumo da entrada adicionada.
-// TODO (Etapa 7B): playlists TAMBÉM entram por aqui (ou por um irmão que faça o mesmo:
-//   uma cópia de cada track com uid novo). Nada de player.queue.add direto com as 50 faixas:
-//   elas entrariam com uid null, as keys do React colidiriam e o arraste quebraria.
-export async function adicionar(player, track) {
-  // Cópia, e não o objeto original: os resultados da busca ficam guardados no socket e
-  // a mesma track pode ser adicionada duas vezes. Escrevendo o uid direto nela, as duas
-  // entradas seriam o MESMO objeto, e o segundo uid sobrescreveria o primeiro.
-  // (Cópia rasa basta: o info é só lido, e a lib reconhece a cópia como track.)
-  const entrada = { ...track, userData: { ...track.userData, uid: randomUUID() } };
+// Transforma uma track numa ENTRADA da fila: uma cópia com uid novo.
+// Cópia, e não o objeto original: os resultados da busca ficam guardados no socket e
+// a mesma track pode ser adicionada duas vezes. Escrevendo o uid direto nela, as duas
+// entradas seriam o MESMO objeto, e o segundo uid sobrescreveria o primeiro.
+// (Cópia rasa basta: o info é só lido, e a lib reconhece a cópia como track.)
+function criarEntrada(track) {
+  return { ...track, userData: { ...track.userData, uid: randomUUID() } };
+}
 
-  await player.queue.add(entrada);
-  // Por que queue.current e não player.playing: o play() preenche queue.current na hora,
-  // mas playing só vira true quando o trackStart chega. Se dois pedidos chegarem nesse
-  // intervalo, os dois veriam !playing e chamariam play() duas vezes. Com queue.current
-  // o segundo já vê a música do primeiro e só deixa a sua na fila.
+// Depois de colocar algo na fila: se nada estiver tocando, começa.
+// Por que queue.current e não player.playing: o play() preenche queue.current na hora,
+// mas playing só vira true quando o trackStart chega. Se dois pedidos chegarem nesse
+// intervalo, os dois veriam !playing e chamariam play() duas vezes. Com queue.current
+// o segundo já vê a música do primeiro e só deixa a sua na fila.
+async function tocarSeParado(player) {
   if (!player.queue.current) {
     await player.play();
   }
+}
+
+// AS portas de entrada da fila (Discord e painel): adicionar (uma) e adicionarVarias
+// (playlist). Nada de player.queue.add direto em outro lugar: a entrada ficaria sem uid,
+// as keys do React colidiriam e o arraste quebraria.
+
+// Coloca uma música no fim da fila e, se nada estiver tocando, começa a tocar.
+// Devolve o resumo da entrada adicionada.
+export async function adicionar(player, track) {
+  if (player.queue.tracks.length >= MAX_FILA) {
+    throw new ErroMusica(`A fila está cheia (máximo de ${MAX_FILA} músicas)`);
+  }
+  const entrada = criarEntrada(track);
+  await player.queue.add(entrada);
+  await tocarSeParado(player);
   return resumirMusica(entrada);
+}
+
+// Coloca várias músicas (uma playlist) no fim da fila, de uma vez só.
+// Respeita MAX_POR_PLAYLIST e o espaço que sobra até MAX_FILA.
+// Devolve { adicionadas, total }: total é quantas a playlist tinha, pra avisar quando cortar.
+export async function adicionarVarias(player, tracks) {
+  const espaco = MAX_FILA - player.queue.tracks.length;
+  if (espaco <= 0) throw new ErroMusica(`A fila está cheia (máximo de ${MAX_FILA} músicas)`);
+
+  const entradas = tracks.slice(0, Math.min(MAX_POR_PLAYLIST, espaco)).map(criarEntrada);
+  // um queue.add com o array todo (a lib aceita): a fila muda uma vez só
+  await player.queue.add(entradas);
+  await tocarSeParado(player);
+  return { adicionadas: entradas.length, total: tracks.length };
 }
 
 // Pula a música atual. Devolve os dados da música que foi pulada.

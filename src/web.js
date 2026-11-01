@@ -1,12 +1,14 @@
 import express from 'express';
 import { existsSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import {
-  ErroMusica, adicionar, buscar, conferirId, listarFila, mensagemDeErro, mover, pular, remover,
-  resumirMusica,
+  ErroMusica, MAX_POR_PLAYLIST, adicionar, adicionarVarias, buscar, conferirId, listarFila,
+  mensagemDeErro, mover, pular, remover, resumirMusica,
 } from './musica.js';
+import { COOKIE_SESSAO, lerCookie, registrarRotasDeLogin } from './auth.js';
 import { validarSessao } from './sessoes.js';
 
 const PORTA = process.env.PORT ?? 3000;
@@ -15,12 +17,16 @@ const PORTA = process.env.PORT ?? 3000;
 // assim funciona não importa de qual pasta o bot foi iniciado
 const PASTA_PAINEL = fileURLToPath(new URL('../painel/dist', import.meta.url));
 
-export function iniciarServidor(lavalink) {
+// localizarUsuario(userId) -> { guildId, nome } | null: vem do index.js (precisa do client do Discord)
+export function iniciarServidor(lavalink, localizarUsuario) {
   const app = express();
   const servidor = createServer(app);
   // Sem CORS: a página e o socket vêm do MESMO endereço. Em produção o Express serve o build;
   // em desenvolvimento o Vite (5173) repassa o /socket.io pra cá (proxy no painel/vite.config.js).
   const io = new Server(servidor);
+
+  // login com o Discord: /auth/login, /auth/callback, /auth/eu, /auth/sair (ver auth.js)
+  registrarRotasDeLogin(app);
 
   // o painel pronto: localhost:3000/ -> painel/dist/index.html
   app.use(express.static(PASTA_PAINEL));
@@ -38,24 +44,52 @@ export function iniciarServidor(lavalink) {
     return { naCall: true, ...listarFila(player) };
   }
 
-  // Middleware: roda ANTES de a conexão existir (e a cada reconexão).
-  // O front manda o token do link em io({ auth: { token } }). Token inválido ou vencido:
-  // a conexão é recusada e nenhum estado vaza. Válido: o socket já nasce sabendo em qual
-  // servidor do Discord está e quem é. O guildId nunca vem do cliente.
+  // recusa a conexão com uma mensagem pro front e um motivo pra ele saber o que mostrar
+  // (o data chega junto no connect_error; sem data = bot fora do ar, erro de rede)
+  function recusar(next, mensagem, motivo) {
+    const erro = new Error(mensagem);
+    erro.data = { motivo };
+    next(erro);
+  }
+
+  // Middleware: roda ANTES de a conexão existir (e a cada reconexão). Duas perguntas:
+  // 1. Quem é você? A sessão do login (cookie). Página e socket têm a mesma origem, então
+  //    o navegador manda o cookie no handshake sozinho.
+  // 2. O que você pode fazer? Estar na call do bot. Daí sai em qual servidor do Discord o
+  //    socket vai entrar: o guildId nunca vem do cliente.
   io.use((socket, next) => {
-    const sessao = validarSessao(socket.handshake.auth?.token);
-    if (!sessao) {
-      // a mensagem chega no front (connect_error); o data.sessao diz que é problema do link,
-      // e não do bot fora do ar
-      const erro = new Error('Link inválido ou expirado, use /painel de novo no Discord');
-      erro.data = { sessao: 'invalida' };
-      return next(erro);
-    }
-    socket.data.guildId = sessao.guildId;
-    // no formato do "pedida por" (o mesmo que o /tocar usa)
-    socket.data.usuario = { id: sessao.userId, username: sessao.nome };
+    const token = lerCookie(socket.handshake.headers.cookie, COOKIE_SESSAO);
+    const sessao = validarSessao(token);
+    if (!sessao) return recusar(next, 'Entre com o Discord para usar o painel', 'login');
+
+    const lugar = localizarUsuario(sessao.userId);
+    if (!lugar) return recusar(next, 'Entre na call do bot para usar o painel', 'call');
+
+    socket.data.token = token; // pra conferir de novo a cada ação (logout em outra aba)
+    socket.data.userId = sessao.userId;
+    socket.data.guildId = lugar.guildId;
+    // no formato do "pedida por": o apelido neste servidor, igual ao do /tocar
+    socket.data.usuario = { id: sessao.userId, username: lugar.nome ?? sessao.nome };
     next();
   });
+
+  // A autorização vale a cada ação, não só na entrada: a pessoa pode sair da call (ou deslogar
+  // em outra aba) com o painel aberto. Lança ErroMusica se não pode mais.
+  function conferirAcesso(socket) {
+    if (!validarSessao(socket.data.token)) {
+      throw new ErroMusica('Sua sessão acabou, recarregue a página e entre de novo');
+    }
+    // Sem player neste servidor, não há call pra conferir: a ação segue e falha com a
+    // mensagem própria dela ("Chame o bot na call..."), que explica melhor o que aconteceu.
+    if (!lavalink.getPlayer(socket.data.guildId)) return;
+
+    const lugar = localizarUsuario(socket.data.userId);
+    if (lugar?.guildId !== socket.data.guildId) {
+      throw new ErroMusica('Você não está mais na call do bot');
+    }
+    // o apelido pode ter mudado desde que conectou
+    if (lugar.nome) socket.data.usuario.username = lugar.nome;
+  }
 
   io.on('connection', (socket) => {
     // entra direto na sala do seu servidor e já recebe o estado atual
@@ -74,6 +108,7 @@ export function iniciarServidor(lavalink) {
         const responder = typeof args.at(-1) === 'function' ? args.pop() : () => {};
         const dados = args[0];
         try {
+          conferirAcesso(socket); // antes de QUALQUER ação: continua logado e na call?
           const retorno = await executar(dados);
           responder({ ...retorno, ok: true });
         } catch (erro) {
@@ -91,18 +126,54 @@ export function iniciarServidor(lavalink) {
     }
 
     // O painel não sabe em qual canal de voz entrar: quem coloca o bot na call é o Discord
-    const SEM_CALL = 'Chame o bot na call com /painel ou /tocar no Discord';
+    const SEM_CALL = 'Chame o bot na call com /tocar no Discord';
     const MAX_TEXTO_BUSCA = 200;
 
     // Devolve o estado atual só pra quem pediu (pelo acknowledgement).
     // O painel usa pra se corrigir quando uma ação otimista é recusada (ex.: mover).
     acao('estado', () => ({ estado: montarEstado(socket.data.guildId) }));
 
-    // dados: { texto } -> devolve { resultados: [resumos] }
-    // As tracks de verdade ficam guardadas AQUI no servidor (socket.data.resultados);
-    // o front só aponta qual quer pelo índice. Nunca carregamos algo que venha do cliente
+    // A última busca deste socket. As tracks de verdade ficam guardadas AQUI no servidor;
+    // o front só aponta o que quer. Nunca carregamos algo que venha do cliente
     // (um "encoded" ou uma URL), só o que o próprio servidor mostrou.
     // A memória é liberada sozinha quando o socket desconecta.
+    //   idBusca  -> cada busca ganha um novo; toda ação sobre o resultado manda o idBusca que
+    //               a tela está mostrando, e o servidor recusa se não for o da última busca
+    //               (ex.: a pessoa buscou de novo e clicou na lista velha). Vale pra itens e playlist.
+    //   itens    -> o que dá pra adicionar um a um pelo índice: os resultados de uma busca por
+    //               texto, ou só a faixa selecionada de um link de vídeo dentro de playlist
+    //   playlist -> { nome, tracks } quando o link era de playlist; senão null
+    function respostaDaBusca(resultado) {
+      const idBusca = randomUUID();
+      if (resultado.tipo === 'busca') {
+        socket.data.busca = { idBusca, itens: resultado.tracks, playlist: null };
+        return { tipo: 'busca', idBusca, resultados: resultado.tracks.map(resumirMusica) };
+      }
+      const { nome, capa, tracks, selecionada } = resultado;
+      socket.data.busca = { idBusca, itens: selecionada ? [selecionada] : [], playlist: { nome, tracks } };
+      return {
+        tipo: 'playlist',
+        idBusca,
+        playlist: {
+          nome,
+          capa,
+          total: tracks.length,
+          vaoEntrar: Math.min(tracks.length, MAX_POR_PLAYLIST), // o painel mostra no botão
+          primeiras: tracks.slice(0, 5).map(resumirMusica),    // prévia do que vai entrar
+          // "só esta música": é o item 0 desta busca (adicionar com indice 0)
+          selecionada: selecionada ? resumirMusica(selecionada) : null,
+        },
+      };
+    }
+
+    // confere se o pedido é sobre a ÚLTIMA busca deste socket
+    function pegarBusca(idBusca) {
+      if (!socket.data.busca) throw new ErroMusica('Faça uma busca primeiro');
+      if (idBusca !== socket.data.busca.idBusca) throw new ErroMusica('Os resultados mudaram, busque de novo');
+      return socket.data.busca;
+    }
+
+    // dados: { texto } -> devolve { tipo: 'busca', idBusca, resultados } ou { tipo: 'playlist', idBusca, playlist }
     acao('buscar', async (dados) => {
       const texto = typeof dados?.texto === 'string' ? dados.texto.trim() : '';
       if (!texto) throw new ErroMusica('Digite o que quer buscar');
@@ -117,31 +188,50 @@ export function iniciarServidor(lavalink) {
       socket.data.buscando = true;
       try {
         // requester = quem está com o link: o "pedida por" mostra o nome real
-        const tracks = await buscar(pegarPlayer(SEM_CALL), texto, socket.data.usuario);
-        socket.data.resultados = tracks;
-        return { resultados: tracks.map(resumirMusica) };
+        const resultado = await buscar(pegarPlayer(SEM_CALL), texto, socket.data.usuario);
+        return respostaDaBusca(resultado);
       } finally {
         // finally: libera mesmo se a busca der erro (senão o socket ficaria travado pra sempre)
         socket.data.buscando = false;
       }
     });
 
-    // dados: { indice, id } -> posição na lista de resultados (começa em 0) e id do resultado visto
+    // dados: { idBusca, indice, id } -> a busca que a tela mostra, a posição do item (começa em 0)
+    // e o id da música vista. Serve pros resultados de texto E pro "só esta música" de uma
+    // playlist (a faixa selecionada é o item 0 dessa busca).
     acao('adicionar', async (dados) => {
-      if (!Number.isInteger(dados?.indice) || typeof dados.id !== 'string') {
+      if (
+        typeof dados?.idBusca !== 'string' ||
+        !Number.isInteger(dados.indice) ||
+        typeof dados.id !== 'string'
+      ) {
         throw new ErroMusica('Pedido inválido');
       }
-      if (!socket.data.resultados) throw new ErroMusica('Faça uma busca primeiro');
-      const track = socket.data.resultados[dados.indice];
+      const track = pegarBusca(dados.idBusca).itens[dados.indice];
       if (!track) throw new ErroMusica('Os resultados mudaram, busque de novo');
-      // ex.: a pessoa buscou de novo e clicou num item da lista antiga, que ainda estava na tela
-      // (resultado de busca não tem uid: aqui a conferência é pelo id da música)
+      // o idBusca já garante que é a mesma busca; o id confere o item (defesa extra, custa nada)
       conferirId(track, dados.id);
 
       await adicionar(pegarPlayer(SEM_CALL), track);
       // a lib não emite evento quando algo entra na fila: avisa todo mundo na mão
       // (se nada estava tocando, o trackStart logo em seguida avisa de novo, sem problema)
       notificar(socket.data.guildId);
+    });
+
+    // dados: { idBusca } -> devolve { adicionadas, total }
+    // total > adicionadas = a playlist foi cortada (limite por playlist ou fila cheia)
+    acao('adicionarPlaylist', async (dados) => {
+      if (typeof dados?.idBusca !== 'string') throw new ErroMusica('Pedido inválido');
+      const busca = pegarBusca(dados.idBusca);
+      if (!busca.playlist) throw new ErroMusica('Essa busca não é uma playlist');
+
+      const { adicionadas, total } = await adicionarVarias(pegarPlayer(SEM_CALL), busca.playlist.tracks);
+      // A busca é "consumida": um 2º clique (ou o mesmo pedido repetido) recebe "busque de novo"
+      // em vez de importar a playlist inteira duas vezes.
+      socket.data.busca = null;
+      // uma notificação só, pra playlist inteira (adicionarVarias faz um queue.add só)
+      notificar(socket.data.guildId);
+      return { adicionadas, total };
     });
 
     // Nas ações da fila, o painel manda o uid da ENTRADA que está vendo (não o id da música):
@@ -180,11 +270,18 @@ export function iniciarServidor(lavalink) {
     });
   });
 
-  // envia o estado atual para TODOS os sockets na sala do guildId
+  // ESTADO: envia a fila atual para TODOS os sockets na sala do guildId.
+  // O painel substitui o que mostra por ela.
   function notificar(guildId) {
     io.to(guildId).emit('fila', montarEstado(guildId));
   }
 
+  // ACONTECIMENTO: um aviso pra todo mundo na sala, que aparece e some (ex.: "não consegui
+  // tocar X"). Evento separado do 'fila': não muda o estado, só informa.
+  function avisar(guildId, mensagem) {
+    io.to(guildId).emit('aviso', mensagem);
+  }
+
   servidor.listen(PORTA, '127.0.0.1', () => console.log(`Painel em http://localhost:${PORTA}`));
-  return { notificar };
+  return { notificar, avisar };
 }

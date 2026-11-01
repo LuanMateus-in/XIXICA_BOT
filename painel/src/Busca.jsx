@@ -2,15 +2,21 @@ import { useState } from 'react';
 import { exibirDuracao } from './formatar.js';
 import { IconeAdicionar, IconeBuscar, IconeCarregando, IconeMusica } from './Icones.jsx';
 
-// a busca no YouTube pode demorar mais que as outras ações
+// a busca no YouTube pode demorar mais que as outras ações (e uma playlist grande, mais ainda)
 const TEMPO_LIMITE_BUSCA = 15000;
 
-// Caixa de busca: lista os resultados e deixa a pessoa escolher qual entra na fila.
+// Caixa de busca: mostra o que o servidor encontrou e deixa a pessoa escolher o que entra na fila.
+// Dois formatos de resultado:
+//   busca    -> lista de até 10 músicas, cada uma com o seu "+"
+//   playlist -> um cartão com "Adicionar todas (N)" e, se o link era de um vídeo dentro da
+//               playlist, também "Só esta música"
 // pedir vem do App (ele mostra os erros; aqui só tratamos o caso de sucesso).
 // naCall: sem o bot na call a busca sempre falharia, então ela fica desativada com o aviso.
-export default function Busca({ pedir, naCall }) {
+// aoSucesso: mostra um aviso verde no App (ex.: "25 músicas adicionadas").
+export default function Busca({ pedir, naCall, aoSucesso }) {
   const [texto, setTexto] = useState('');
-  const [resultados, setResultados] = useState([]);
+  // a resposta da última busca: { tipo, idBusca, resultados | playlist } ou null
+  const [resultado, setResultado] = useState(null);
   const [buscando, setBuscando] = useState(false);
   const [adicionando, setAdicionando] = useState(false); // trava os botões até o bot responder
 
@@ -23,24 +29,39 @@ export default function Busca({ pedir, naCall }) {
     setBuscando(true);
     const resposta = await pedir('buscar', { texto }, TEMPO_LIMITE_BUSCA);
     setBuscando(false);
-    // se deu erro, o pedir já mostrou; os resultados antigos continuam na tela
-    if (resposta) setResultados(resposta.resultados);
+    // se deu erro, o pedir já mostrou; o resultado antigo continua na tela
+    if (resposta) setResultado(resposta);
   }
 
-  // o servidor guardou os resultados: mandamos só o índice + o id que estamos vendo
-  // (se a pessoa buscou de novo e a lista mudou, o servidor recusa em vez de adicionar a errada)
-  async function aoAdicionar(indice, id) {
-    if (adicionando) return; // clique duplo: o primeiro pedido ainda está em andamento
+  // Envia uma ação sobre o resultado na tela. Todas mandam o idBusca dele: se a pessoa buscou
+  // de novo nesse meio-tempo, o servidor recusa ("os resultados mudaram") em vez de adicionar
+  // algo de uma lista que já não é a atual. Deu certo: a busca fecha e o painel volta pra fila.
+  async function enviar(nome, dados) {
+    if (adicionando) return null; // clique duplo: o primeiro pedido ainda está em andamento
 
     setAdicionando(true);
-    const resposta = await pedir('adicionar', { indice, id });
+    const resposta = await pedir(nome, { idBusca: resultado.idBusca, ...dados });
     setAdicionando(false);
-    // Uma música por busca: escolheu, a busca fecha e o painel volta pra fila.
-    // Se deu erro, o pedir já mostrou e a lista continua na tela pra tentar de novo.
+    // se deu erro, o pedir já mostrou e o resultado continua na tela pra tentar de novo
     if (resposta) {
-      setResultados([]);
+      setResultado(null);
       setTexto('');
     }
+    return resposta;
+  }
+
+  // um item da lista, ou o "só esta música" da playlist (que é o item 0 dessa busca)
+  const aoAdicionar = (indice, id) => enviar('adicionar', { indice, id });
+
+  async function aoAdicionarPlaylist() {
+    const resposta = await enviar('adicionarPlaylist');
+    if (!resposta) return;
+    const { adicionadas, total } = resposta;
+    aoSucesso(
+      adicionadas < total
+        ? `${adicionadas} de ${total} músicas adicionadas (limite atingido)`
+        : `${adicionadas} músicas adicionadas`,
+    );
   }
 
   return (
@@ -54,7 +75,9 @@ export default function Busca({ pedir, naCall }) {
             value={texto}
             onChange={(evento) => setTexto(evento.target.value)}
             placeholder={
-              naCall ? 'Buscar música ou colar link do YouTube' : 'Chame o bot na call com /painel para buscar'
+              naCall
+                ? 'Buscar música ou colar link (vídeo ou playlist)'
+                : 'Chame o bot na call com /tocar para buscar'
             }
             aria-label="Buscar música"
             maxLength={200}
@@ -71,39 +94,118 @@ export default function Busca({ pedir, naCall }) {
         </button>
       </form>
 
-      {/* depois de escolher uma música a lista some (ver aoAdicionar);
+      {/* depois de adicionar, o resultado some (ver enviar);
           se o bot sair da call, também (adicionar falharia) */}
-      {naCall && resultados.length > 0 && (
-        <ul className="resultados">
-          {resultados.map((r, i) => (
-            <li key={`${r.id}-${i}`}>
-              {r.capa ? (
-                <img className="capa" src={r.capa} alt="" loading="lazy" />
-              ) : (
-                <div className="capa capa-vazia">
-                  <IconeMusica tamanho={18} />
-                </div>
-              )}
-              <div className="info">
-                <span className="titulo">{r.titulo}</span>
-                <span className="detalhes">
-                  {r.autor} · {exibirDuracao(r)}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="botao-icone botao-principal"
-                onClick={() => aoAdicionar(i, r.id)}
-                disabled={adicionando}
-                aria-label={`Adicionar ${r.titulo} à fila`}
-                title="Adicionar à fila"
-              >
-                <IconeAdicionar tamanho={22} />
-              </button>
-            </li>
-          ))}
-        </ul>
+      {naCall && resultado?.tipo === 'busca' && (
+        <ListaResultados
+          resultados={resultado.resultados}
+          aoAdicionar={aoAdicionar}
+          adicionando={adicionando}
+        />
+      )}
+      {naCall && resultado?.tipo === 'playlist' && (
+        <CartaoPlaylist
+          playlist={resultado.playlist}
+          aoAdicionarTodas={aoAdicionarPlaylist}
+          aoAdicionarSelecionada={() => aoAdicionar(0, resultado.playlist.selecionada.id)}
+          adicionando={adicionando}
+        />
       )}
     </section>
+  );
+}
+
+// a capa de uma música, ou o ícone de música quando ela não tem imagem
+function Capa({ src, className = '' }) {
+  return src ? (
+    <img className={`capa ${className}`} src={src} alt="" loading="lazy" />
+  ) : (
+    <div className={`capa capa-vazia ${className}`}>
+      <IconeMusica tamanho={18} />
+    </div>
+  );
+}
+
+// resultado de uma busca por texto: até 10 músicas, cada uma com o seu "+"
+function ListaResultados({ resultados, aoAdicionar, adicionando }) {
+  return (
+    <ul className="resultados">
+      {resultados.map((r, i) => (
+        <li key={`${r.id}-${i}`}>
+          <Capa src={r.capa} />
+          <div className="info">
+            <span className="titulo">{r.titulo}</span>
+            <span className="detalhes">
+              {r.autor} · {exibirDuracao(r)}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="botao-icone botao-principal"
+            onClick={() => aoAdicionar(i, r.id)}
+            disabled={adicionando}
+            aria-label={`Adicionar ${r.titulo} à fila`}
+            title="Adicionar à fila"
+          >
+            <IconeAdicionar tamanho={22} />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// resultado de um link de playlist: nome, quantidade, prévia e os botões
+function CartaoPlaylist({ playlist, aoAdicionarTodas, aoAdicionarSelecionada, adicionando }) {
+  const { nome, capa, total, vaoEntrar, primeiras, selecionada } = playlist;
+  return (
+    <div className="playlist">
+      <div className="playlist-cabecalho">
+        <Capa src={capa} className="capa-grande" />
+        <div className="info">
+          <span className="rotulo">Playlist</span>
+          <span className="titulo">{nome}</span>
+          <span className="detalhes">
+            {total} {total === 1 ? 'música' : 'músicas'}
+            {vaoEntrar < total && ` · só as primeiras ${vaoEntrar} vão entrar`}
+          </span>
+        </div>
+      </div>
+
+      {/* prévia: as primeiras músicas, pra pessoa ver o que vai entrar */}
+      <ol className="playlist-previa">
+        {primeiras.map((m, i) => (
+          <li key={`${m.id}-${i}`}>
+            <span className="titulo">{m.titulo}</span>
+          </li>
+        ))}
+        {total > primeiras.length && <li className="aviso">e mais {total - primeiras.length}…</li>}
+      </ol>
+
+      <div className="playlist-acoes">
+        {/* link de um vídeo dentro da playlist: a pessoa provavelmente queria só ele */}
+        {selecionada && (
+          <button
+            type="button"
+            className="botao-texto botao-principal"
+            onClick={aoAdicionarSelecionada}
+            disabled={adicionando}
+            title={selecionada.titulo}
+          >
+            <IconeAdicionar tamanho={18} />
+            <span className="botao-texto-rotulo">Só esta música: {selecionada.titulo}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className={`botao-texto ${selecionada ? '' : 'botao-principal'}`}
+          onClick={aoAdicionarTodas}
+          disabled={adicionando}
+        >
+          <IconeAdicionar tamanho={18} />
+          <span className="botao-texto-rotulo">Adicionar todas ({vaoEntrar})</span>
+        </button>
+      </div>
+    </div>
   );
 }

@@ -11,6 +11,8 @@
   --accent: #7c3aed;
   --danger: #dc2626;
   --danger-bg: #fef2f2;
+  --ok: #15803d;
+  --ok-bg: #f0fdf4;
 
   --radius: 10px;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -36,6 +38,8 @@
     --accent: #a78bfa;
     --danger: #f87171;
     --danger-bg: rgba(248, 113, 113, 0.1);
+    --ok: #4ade80;
+    --ok-bg: rgba(74, 222, 128, 0.1);
   }
 }
 

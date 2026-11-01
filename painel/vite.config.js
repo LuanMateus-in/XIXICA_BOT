@@ -12,6 +12,8 @@ export default defineConfig({
     // nos dois modos (dev e build servido pelo Express), e o CORS deixa de ser necessário
     proxy: {
       '/socket.io': { target: 'http://localhost:3000', ws: true },
+      // login com o Discord (o cookie de localhost:3000 também vale aqui: cookie ignora a porta)
+      '/auth': { target: 'http://localhost:3000' },
     },
   },
 })
