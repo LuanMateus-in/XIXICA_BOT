@@ -1,6 +1,7 @@
 import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
 import { LavalinkManager } from 'lavalink-client';
 import { ErroMusica, pular, listarFila, remover } from './musica.js';
+import { iniciarServidor } from './web.js';
 
 // quanto tempo o bot espera na call depois que a fila acaba
 const TEMPO_PARA_SAIR = 2 * 60 * 1000; // 2 minutos
@@ -33,12 +34,22 @@ client.on('raw', (dados) => client.lavalink.sendRawData(dados));
 client.lavalink.nodeManager.on('connect', (node) => console.log(`Lavalink conectado (${node.id})`));
 client.lavalink.nodeManager.on('error', (node, erro) => console.error('Erro no Lavalink:', erro));
 
+// Painel (Express + Socket.IO) no mesmo processo. notificar(guildId) manda a fila atual
+// pra todo mundo que está vendo aquele servidor no painel.
+// Quando chamar: sempre que a fila mudar E já estiver no estado final (ver os eventos abaixo).
+const { notificar } = iniciarServidor(client.lavalink);
+
 // 3723000 -> "62:03" (mm:ss)
 function formatarDuracao(ms) {
   const totalSegundos = Math.floor(ms / 1000);
   const minutos = Math.floor(totalSegundos / 60);
   const segundos = totalSegundos % 60;
   return `${String(minutos).padStart(2, '0')}:${String(segundos).padStart(2, '0')}`;
+}
+
+// duração de uma música do musica.js: numa live a duração não faz sentido
+function exibirDuracao(musica) {
+  return musica.aoVivo ? 'AO VIVO' : formatarDuracao(musica.duracao);
 }
 
 // corta textos longos: encurtar('Uma música com nome enorme', 10) -> 'Uma músic…'
@@ -63,6 +74,9 @@ client.lavalink.on('trackStart', (player, track) => {
   clearTimeout(timersSaida.get(player.guildId));
   timersSaida.delete(player.guildId);
 
+  // aqui a música nova já é a queue.current: momento certo de atualizar o painel
+  notificar(player.guildId);
+
   const canal = client.channels.cache.get(player.textChannelId);
   canal?.send(`🎵 Tocando agora: **${track.info.title}** - ${track.info.author}`)
     .catch(console.error);
@@ -80,6 +94,8 @@ client.lavalink.on('trackStuck', (player, track, payload) => {
 });
 
 // logs pra investigar problemas: por que a música acabou, se a conexão de voz caiu, etc.
+// Sem notificar aqui: o trackEnd roda antes da próxima música virar a queue.current,
+// então o painel receberia um estado "pela metade". Quem avisa é o trackStart ou o queueEnd.
 client.lavalink.on('trackEnd', (player, track, payload) => {
   console.log(`Música terminou: ${track?.info?.title} (motivo: ${payload.reason})`);
 });
@@ -91,9 +107,14 @@ client.lavalink.on('playerDestroy', (player, motivo) => {
   // o player não existe mais (ex.: /sair): cancela a saída agendada, se houver
   clearTimeout(timersSaida.get(player.guildId));
   timersSaida.delete(player.guildId);
+  // a lib remove o player do manager ANTES de emitir este evento,
+  // então o painel recebe { atual: null, proximas: [] } (bot fora da call)
+  notificar(player.guildId);
 });
 
 client.lavalink.on('queueEnd', (player) => {
+  // a lib já zerou a queue.current: o painel mostra a fila vazia
+  notificar(player.guildId);
   clearTimeout(timersSaida.get(player.guildId));
 
   const timer = setTimeout(async () => {
@@ -182,6 +203,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
         const musica = resultado.tracks[0];
         await player.queue.add(musica);
+        // a lib não emite evento quando algo entra na fila: avisa o painel na mão
+        // (se nada estava tocando, o trackStart logo em seguida avisa de novo, sem problema)
+        notificar(interaction.guildId);
         // o "Tocando agora" quem manda é o evento trackStart
         await interaction.editReply(`✅ Adicionada: **${musica.info.title}** - ${musica.info.author}`);
         if(!player.playing){
@@ -194,6 +218,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if(interaction.commandName === 'pular'){
+      // sem notificar aqui: logo depois do skip a queue.current ainda é a música antiga.
+      // Quem avisa o painel é o trackStart (próxima música) ou o queueEnd (era a última).
       const pulada = await pular(pegarPlayer(interaction.guildId));
       await interaction.reply(`⏭️ Pulei: **${pulada.titulo}**`);
     }
@@ -207,14 +233,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
       const linhas = [];
       if(atual){
-        linhas.push(`🎵 **Tocando agora:** ${encurtar(atual.titulo, 80)} - ${encurtar(atual.autor, 30)} \`${formatarDuracao(atual.duracao)}\``);
+        linhas.push(`🎵 **Tocando agora:** ${encurtar(atual.titulo, 80)} - ${encurtar(atual.autor, 30)} \`${exibirDuracao(atual)}\``);
       }
       if(proximas.length > 0){
         linhas.push('', '**Próximas:**');
         // Limite de 2000 caracteres do Discord: no máximo 10 linhas, e cada parte da linha
         // tem tamanho máximo (~150 caracteres por linha no pior caso, ~1700 no total)
         proximas.slice(0, 10).forEach((musica, i) => {
-          linhas.push(`${i + 1}. ${encurtar(musica.titulo, 60)} - ${encurtar(musica.autor, 30)} \`${formatarDuracao(musica.duracao)}\` (pedida por ${encurtar(musica.pedidoPor, 32)})`);
+          linhas.push(`${i + 1}. ${encurtar(musica.titulo, 60)} - ${encurtar(musica.autor, 30)} \`${exibirDuracao(musica)}\` (pedida por ${encurtar(musica.pedidoPor, 32)})`);
         });
         if(proximas.length > 10){
           linhas.push(`... e mais ${proximas.length - 10}`);
@@ -228,6 +254,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       // pro usuário a fila começa em 1, no array começa em 0
       const posicao = interaction.options.getInteger('posicao') - 1;
       const removida = await remover(pegarPlayer(interaction.guildId), posicao);
+      // remover da fila não gera evento na lib: avisa o painel na mão
+      notificar(interaction.guildId);
       await interaction.reply(`🗑️ Removi: **${removida.titulo}**`);
     }
 

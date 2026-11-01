@@ -1,0 +1,61 @@
+.painel {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 32px 16px;
+  text-align: left;
+}
+
+.painel h1 {
+  margin: 0 0 24px;
+}
+
+.painel h2 {
+  margin: 24px 0 8px;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.aviso {
+  opacity: 0.7;
+}
+
+.atual {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.atual .titulo {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.detalhes {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.proximas {
+  padding-left: 24px;
+}
+
+.proximas li {
+  margin-bottom: 8px;
+}
+
+/* títulos longos ficam numa linha só, cortados com "…" */
+.proximas .titulo {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-h);
+}
+
+.proximas .detalhes {
+  display: block;
+}

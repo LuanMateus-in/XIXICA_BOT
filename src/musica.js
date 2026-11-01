@@ -11,7 +11,8 @@ function resumirMusica(track) {
   return {
     titulo: track.info.title,
     autor: track.info.author,
-    duracao: track.info.duration, // em milissegundos
+    duracao: track.info.duration, // em milissegundos (numa live vem um número enorme, sem sentido)
+    aoVivo: track.info.isStream,  // transmissão ao vivo: mostrar "AO VIVO" no lugar da duração
     pedidoPor: track.requester?.username ?? 'desconhecido',
   };
 }
