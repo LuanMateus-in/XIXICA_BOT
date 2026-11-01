@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { arrayMove } from '@dnd-kit/sortable';
 import { socket } from './socket.js';
 import Busca from './Busca.jsx';
 import Fila from './Fila.jsx';
@@ -45,10 +46,28 @@ export default function App() {
     });
   }
 
-  // posicao começa em 0; o id é da música que a pessoa está VENDO nessa posição
-  // (o servidor confere, pra não remover a música errada se a fila mudou)
-  const aoRemover = (posicao, id) => pedir('remover', { posicao, id });
-  const aoPular = (id) => pedir('pular', { id });
+  // posicao começa em 0; o uid é da ENTRADA que a pessoa está vendo nessa posição
+  // (o servidor confere, pra não mexer na música errada se a fila mudou)
+  const aoRemover = (posicao, uid) => pedir('remover', { posicao, uid });
+  const aoPular = (uid) => pedir('pular', { uid });
+
+  // Arrastar com atualização otimista: a ordem nova aparece NA HORA pra quem arrastou,
+  // sem esperar o servidor (senão o item "pula de volta" por um instante antes de ir pro lugar).
+  async function aoMover(de, para, uid) {
+    // forma funcional: parte do estado mais recente, mesmo que um 'fila' tenha acabado de chegar
+    setFila((anterior) =>
+      anterior && { ...anterior, proximas: arrayMove(anterior.proximas, de, para) },
+    );
+
+    const resposta = await pedir('mover', { de, para, uid });
+    if (!resposta) {
+      // O servidor recusou (o pedir já mostrou o erro) e a tela está com uma ordem que não
+      // existe. Não dá pra só restaurar uma cópia de antes: se um 'fila' legítimo chegou nesse
+      // meio-tempo (ex.: outra música começou), apagaria a verdade com dados velhos.
+      // A fonte da verdade é o servidor: reemitir 'entrar' faz ele mandar o estado atual.
+      socket.emit('entrar', guildId);
+    }
+  }
 
   // ao sair da página, cancela o timer pendente do erro
   useEffect(() => () => clearTimeout(timerErro.current), []);
@@ -119,7 +138,13 @@ export default function App() {
     );
   } else {
     conteudo = (
-      <Fila atual={fila.atual} proximas={fila.proximas} aoRemover={aoRemover} aoPular={aoPular} />
+      <Fila
+        atual={fila.atual}
+        proximas={fila.proximas}
+        aoRemover={aoRemover}
+        aoPular={aoPular}
+        aoMover={aoMover}
+      />
     );
   }
 

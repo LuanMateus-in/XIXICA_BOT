@@ -1,6 +1,7 @@
 // Camada de lógica da música: fila e player.
 // Não sabe nada de Discord (nada de interaction.reply aqui): devolve dados ou lança erro,
 // e quem chamou (slash command ou, depois, o site) decide como responder.
+import { randomUUID } from 'node:crypto';
 
 // Erro "esperado", com mensagem pronta pra mostrar ao usuário (ex.: "a fila está vazia").
 // Erros de outro tipo são bugs ou falhas inesperadas.
@@ -21,7 +22,11 @@ const MAX_RESULTADOS = 10;
 // converte uma track da lib em dados simples (o que o Discord e o site precisam mostrar)
 export function resumirMusica(track) {
   return {
+    // id × uid: o id diz QUAL música é (o mesmo vídeo duas vezes tem o mesmo id);
+    // o uid diz qual ENTRADA da fila é (cada vez que algo entra na fila ganha um uid novo).
+    // Resultados de busca ainda não entraram na fila, então não têm uid (null).
     id: track.info.identifier,    // id curto da música (no YouTube, o id do vídeo)
+    uid: track.userData?.uid ?? null,
     capa: track.info.artworkUrl ?? null, // imagem da música (pode não existir)
     titulo: track.info.title,
     autor: track.info.author,
@@ -41,15 +46,23 @@ function validarPosicao(player, posicao) {
   }
 }
 
-// Evita mexer na música errada quando duas pessoas usam o painel ao mesmo tempo:
-// quem pede manda o id da música que está VENDO; se não for a mesma que está no servidor,
-// a tela dela estava desatualizada. idEsperado undefined = não conferir (ex.: comandos do Discord).
-// Limitação aceita: se a mesma música estiver duas vezes seguidas (mesmo id), um pedido de
-// tela desatualizada passa na conferência. Não causa estrago real, então não vale complicar.
-// mensagem: muda conforme o que estava desatualizado (a fila, os resultados da busca...)
-export function conferirId(track, idEsperado, mensagem = 'A fila mudou, tente de novo') {
+// Evita mexer na coisa errada quando a tela de quem pediu está desatualizada:
+// quem pede manda o que está VENDO; se não bater com o servidor, recusa.
+// esperado undefined = não conferir (ex.: comandos do Discord não mandam nada).
+
+// Para os resultados da busca: confere QUAL música é (id).
+export function conferirId(track, idEsperado, mensagem = 'Os resultados mudaram, busque de novo') {
   if (idEsperado !== undefined && track.info.identifier !== idEsperado) {
     throw new ErroMusica(mensagem);
+  }
+}
+
+// Para a fila (remover, pular, mover): confere qual ENTRADA é (uid). Com o uid, a mesma
+// música duas vezes na fila são entradas diferentes, então uma tela desatualizada nunca
+// mexe na cópia errada.
+function conferirUid(track, uidEsperado) {
+  if (uidEsperado !== undefined && track.userData?.uid !== uidEsperado) {
+    throw new ErroMusica('A fila mudou, tente de novo');
   }
 }
 
@@ -75,9 +88,16 @@ export async function buscar(player, texto, requester) {
 }
 
 // Coloca a música no fim da fila e, se nada estiver tocando, começa a tocar.
-// Devolve o resumo da música adicionada.
+// É a ÚNICA porta de entrada da fila (Discord e painel), então é aqui que cada entrada
+// ganha o seu uid. Devolve o resumo da entrada adicionada.
 export async function adicionar(player, track) {
-  await player.queue.add(track);
+  // Cópia, e não o objeto original: os resultados da busca ficam guardados no socket e
+  // a mesma track pode ser adicionada duas vezes. Escrevendo o uid direto nela, as duas
+  // entradas seriam o MESMO objeto, e o segundo uid sobrescreveria o primeiro.
+  // (Cópia rasa basta: o info é só lido, e a lib reconhece a cópia como track.)
+  const entrada = { ...track, userData: { ...track.userData, uid: randomUUID() } };
+
+  await player.queue.add(entrada);
   // Por que queue.current e não player.playing: o play() preenche queue.current na hora,
   // mas playing só vira true quando o trackStart chega. Se dois pedidos chegarem nesse
   // intervalo, os dois veriam !playing e chamariam play() duas vezes. Com queue.current
@@ -85,15 +105,16 @@ export async function adicionar(player, track) {
   if (!player.queue.current) {
     await player.play();
   }
-  return resumirMusica(track);
+  return resumirMusica(entrada);
 }
 
 // Pula a música atual. Devolve os dados da música que foi pulada.
-export async function pular(player, idEsperado) {
+// uidEsperado (opcional): uid da música atual que quem pediu está vendo.
+export async function pular(player, uidEsperado) {
   const atual = player.queue.current;
   if (!atual) throw new ErroMusica('Não tem nada tocando');
   // ex.: dois amigos clicam em "Pular" juntos: sem isso, pulariam duas músicas
-  conferirId(atual, idEsperado);
+  conferirUid(atual, uidEsperado);
 
   if (player.queue.tracks.length > 0) {
     await player.skip();
@@ -115,27 +136,29 @@ export function listarFila(player) {
 }
 
 // Remove a música na posição indicada (começa em 0). Devolve os dados da música removida.
-// idEsperado (opcional): id da música que quem pediu vê nessa posição.
-export async function remover(player, posicao, idEsperado) {
-  // ordem: validar (a posição existe?) -> conferir (é a música certa?) -> remover
+// uidEsperado (opcional): uid da entrada que quem pediu vê nessa posição.
+export async function remover(player, posicao, uidEsperado) {
+  // ordem: validar (a posição existe?) -> conferir (é a entrada certa?) -> remover
   validarPosicao(player, posicao);
   const track = player.queue.tracks[posicao];
-  conferirId(track, idEsperado);
+  conferirUid(track, uidEsperado);
   await player.queue.remove(posicao);
   return resumirMusica(track);
 }
 
-// Move uma música de uma posição para outra (as duas começam em 0).
-// Devolve os dados da música movida.
-// TODO (Etapa 6C): receber idEsperado, igual ao remover. Arrastar no painel sofre da mesma
-//   corrida, só que com dois índices (de e para). O id a conferir é o da música arrastada (a do "de").
-export async function mover(player, de, para) {
+// Move uma música de uma posição para outra (as duas começam em 0), como o arrayMove do
+// painel: tira de "de" e põe em "para". Devolve os dados da música movida.
+// uidEsperado (opcional): uid da entrada ARRASTADA (a que está em "de" na tela de quem pediu).
+export async function mover(player, de, para, uidEsperado) {
   validarPosicao(player, de);
   validarPosicao(player, para);
 
   // pega a música antes de mexer na fila (não depende do retorno do splice da lib,
   // que devolve a música sozinha quando remove 1 e um array quando remove várias)
   const track = player.queue.tracks[de];
+  // mesma corrida do remover: se a fila mudou, "de" pode apontar pra outra entrada
+  conferirUid(track, uidEsperado);
+
   // 1ª chamada: tira a música da posição antiga
   await player.queue.splice(de, 1);
   // 2ª chamada: insere na posição nova, sem remover nada (amount = 0)

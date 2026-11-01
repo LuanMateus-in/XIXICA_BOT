@@ -3,7 +3,8 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import {
-  ErroMusica, adicionar, buscar, conferirId, listarFila, mensagemDeErro, pular, remover, resumirMusica,
+  ErroMusica, adicionar, buscar, conferirId, listarFila, mensagemDeErro, mover, pular, remover,
+  resumirMusica,
 } from './musica.js';
 
 const PORTA = process.env.PORT ?? 3000;
@@ -46,9 +47,11 @@ export function iniciarServidor(lavalink) {
       socket.join(guildId);
       // As ações (remover, pular) usam SÓ este guildId, nunca um que venha junto do pedido:
       // senão qualquer um poderia mexer em qualquer servidor. (Na Etapa 7 o token é validado aqui.)
+      // resultados de uma busca feita em OUTRO servidor não valem aqui. No mesmo servidor
+      // eles ficam: o painel reemite 'entrar' pra pedir o estado de novo (ex.: depois de um
+      // mover recusado), e isso não pode apagar a busca que a pessoa tem aberta na tela.
+      if (socket.data.guildId !== guildId) socket.data.resultados = null;
       socket.data.guildId = guildId;
-      // resultados de uma busca feita em outro servidor não valem aqui
-      socket.data.resultados = null;
       // quem acabou de entrar recebe o estado atual na hora, sem esperar a próxima mudança
       socket.emit('fila', montarEstado(guildId));
     });
@@ -118,7 +121,8 @@ export function iniciarServidor(lavalink) {
       const track = socket.data.resultados[dados.indice];
       if (!track) throw new ErroMusica('Os resultados mudaram, busque de novo');
       // ex.: a pessoa buscou de novo e clicou num item da lista antiga, que ainda estava na tela
-      conferirId(track, dados.id, 'Os resultados mudaram, busque de novo');
+      // (resultado de busca não tem uid: aqui a conferência é pelo id da música)
+      conferirId(track, dados.id);
 
       await adicionar(pegarPlayer(SEM_CALL), track);
       // a lib não emite evento quando algo entra na fila: avisa todo mundo na mão
@@ -126,21 +130,39 @@ export function iniciarServidor(lavalink) {
       notificar(socket.data.guildId);
     });
 
-    // dados: { posicao, id } -> posição na lista de próximas (começa em 0) e id da música vista
+    // Nas ações da fila, o painel manda o uid da ENTRADA que está vendo (não o id da música):
+    // assim, com a mesma música duas vezes na fila, a conferência sabe qual das duas é.
+
+    // dados: { posicao, uid } -> posição na lista de próximas (começa em 0) e uid da entrada vista
     acao('remover', async (dados) => {
-      if (!Number.isInteger(dados?.posicao) || typeof dados.id !== 'string') {
+      if (!Number.isInteger(dados?.posicao) || typeof dados.uid !== 'string') {
         throw new ErroMusica('Pedido inválido');
       }
-      await remover(pegarPlayer(), dados.posicao, dados.id);
+      await remover(pegarPlayer(), dados.posicao, dados.uid);
       // remover não gera evento na lib: avisa todo mundo na mão
       notificar(socket.data.guildId);
     });
 
-    // dados: { id } -> id da música atual que a pessoa está vendo
+    // dados: { uid } -> uid da música atual que a pessoa está vendo
     acao('pular', async (dados) => {
-      if (typeof dados?.id !== 'string') throw new ErroMusica('Pedido inválido');
-      await pular(pegarPlayer(), dados.id);
+      if (typeof dados?.uid !== 'string') throw new ErroMusica('Pedido inválido');
+      await pular(pegarPlayer(), dados.uid);
       // sem notificar aqui: quem avisa é o trackStart (próxima música) ou o queueEnd (era a última)
+    });
+
+    // dados: { de, para, uid } -> posições na lista de próximas (começam em 0) e uid da entrada arrastada
+    acao('mover', async (dados) => {
+      if (
+        !Number.isInteger(dados?.de) ||
+        !Number.isInteger(dados.para) ||
+        typeof dados.uid !== 'string'
+      ) {
+        throw new ErroMusica('Pedido inválido');
+      }
+      await mover(pegarPlayer(), dados.de, dados.para, dados.uid);
+      // mover não gera evento na lib: avisa todo mundo na mão
+      // (quem arrastou já mostrou a ordem nova antes, e este 'fila' só confirma)
+      notificar(socket.data.guildId);
     });
   });
 

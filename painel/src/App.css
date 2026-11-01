@@ -242,6 +242,40 @@
   background: var(--hover);
 }
 
+/* alça de arrastar (⠿). order: -1 a coloca antes do número (o ::before) */
+.painel .alca {
+  order: -1;
+  width: 32px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  /* no celular, o dedo na alça é arraste, não rolagem (o resto do item continua rolando) */
+  touch-action: none;
+}
+
+.painel .alca:hover:not(:disabled) {
+  color: var(--text);
+  background: transparent;
+}
+
+/* o item que está sendo arrastado: "levanta" por cima dos outros */
+.proximas li.arrastando {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.proximas li.arrastando .alca {
+  cursor: grabbing;
+}
+
+/* durante o arraste não faz sentido mostrar a lixeira */
+.proximas li.arrastando .remover {
+  opacity: 0;
+}
+
 /* lixeira discreta: aparece ao passar o mouse (ou ao chegar nela pelo teclado) */
 .painel .remover {
   border-color: transparent;
