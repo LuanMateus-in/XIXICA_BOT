@@ -1,61 +1,394 @@
+/* ---------- layout ---------- */
+
 .painel {
-  max-width: 640px;
+  max-width: 600px;
   margin: 0 auto;
-  padding: 32px 16px;
-  text-align: left;
+  padding: 48px 20px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
 }
 
 .painel h1 {
-  margin: 0 0 24px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  color: var(--accent);
 }
 
+/* títulos de seção: pequenos e discretos */
 .painel h2 {
-  margin: 24px 0 8px;
-  font-size: 1rem;
+  margin-bottom: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  color: var(--muted);
 }
 
 .aviso {
-  opacity: 0.7;
+  color: var(--muted);
 }
 
-.atual {
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+.erro {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  color: var(--danger);
+  background: var(--danger-bg);
 }
 
-.atual .titulo {
-  margin: 0;
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: var(--text-h);
+/* estado vazio: ícone grande + mensagem + dica */
+.vazio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 40px 20px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  text-align: center;
 }
 
-.detalhes {
-  margin: 4px 0 0;
-  font-size: 0.85rem;
-  opacity: 0.8;
-}
-
-.proximas {
-  padding-left: 24px;
-}
-
-.proximas li {
+.vazio svg {
   margin-bottom: 8px;
+  color: var(--muted);
 }
 
-/* títulos longos ficam numa linha só, cortados com "…" */
-.proximas .titulo {
+.vazio .aviso {
+  font-size: 0.875rem;
+}
+
+/* ---------- botões ---------- */
+
+.painel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, opacity 0.15s, transform 0.1s;
+}
+
+.painel button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.painel button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.painel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* botão redondo só com ícone (pular, adicionar, remover) */
+.painel .botao-icone {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* ação principal: cheio na cor de destaque */
+.painel .botao-principal {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.painel .botao-principal:hover:not(:disabled) {
+  background: var(--accent);
+  opacity: 0.85;
+}
+
+/* ---------- texto das músicas (fila e busca) ---------- */
+
+/* min-width: 0 deixa o texto encolher e cortar com "…" em vez de empurrar o botão */
+.info {
+  flex: 1;
+  min-width: 0;
+}
+
+.titulo {
   display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--text-h);
+  font-weight: 500;
 }
 
-.proximas .detalhes {
+.detalhes {
   display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* capa das músicas: 16:9, o formato do YouTube */
+.capa {
+  flex-shrink: 0;
+  width: 64px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--hover);
+}
+
+/* sem imagem: mostra o ícone de música no lugar */
+.capa-vazia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+/* ---------- tocando agora ---------- */
+
+.atual {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.atual h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* bolinha "ao vivo" ao lado do "Tocando agora" */
+.atual h2::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulsar 2s ease-in-out infinite;
+}
+
+@keyframes pulsar {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.atual-corpo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.capa-grande {
+  width: 112px;
+  border-radius: 8px;
+}
+
+/* o título da música atual pode quebrar linha: é o destaque da tela */
+.atual .titulo {
+  white-space: normal;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.atual .detalhes {
+  margin-top: 4px;
+  white-space: normal;
+}
+
+.atual .botao-icone {
+  width: 48px;
+  height: 48px;
+}
+
+/* ---------- próximas ---------- */
+
+/* numeração feita no CSS (counter) pra alinhar os números numa coluna só */
+.proximas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: fila;
+}
+
+.proximas li {
+  counter-increment: fila;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.proximas li::before {
+  content: counter(fila);
+  flex-shrink: 0;
+  width: 1.5em;
+  text-align: right;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.proximas li:hover {
+  background: var(--hover);
+}
+
+/* lixeira discreta: aparece ao passar o mouse (ou ao chegar nela pelo teclado) */
+.painel .remover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+}
+
+.proximas li:hover .remover,
+.painel .remover:focus-visible {
+  opacity: 1;
+}
+
+.painel .remover:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+/* celular/tablet não tem "passar o mouse": a lixeira fica sempre visível */
+@media (hover: none) {
+  .painel .remover {
+    opacity: 1;
+  }
+}
+
+/* ---------- busca ---------- */
+
+.busca form {
+  display: flex;
+  gap: 8px;
+}
+
+/* a lupa fica por cima do campo, no canto esquerdo */
+.campo-busca {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.campo-busca svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none; /* clicar na lupa foca o campo */
+}
+
+.campo-busca input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px 0 44px; /* espaço à esquerda pra lupa */
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.campo-busca input:focus {
+  border-color: var(--accent);
+}
+
+.campo-busca input::placeholder {
+  color: var(--muted);
+}
+
+.campo-busca input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* botão principal: invertido (texto da cor do fundo) */
+.painel .botao-buscar {
+  min-width: 92px;
+  height: 46px;
+  padding: 0 18px;
+  border-color: var(--text);
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.painel .botao-buscar:hover:not(:disabled) {
+  background: var(--text);
+  opacity: 0.85;
+}
+
+.girando {
+  animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.resultados {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.resultados li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+
+.resultados li + li {
+  border-top: 1px solid var(--border);
+}
+
+.resultados li:hover {
+  background: var(--hover);
+}
+
+/* ---------- celular ---------- */
+
+@media (max-width: 480px) {
+  .painel {
+    padding-top: 32px;
+  }
+
+  .capa-grande {
+    width: 88px;
+  }
+}
+
+/* ---------- acessibilidade ---------- */
+
+/* quem pediu ao sistema menos animação não vê nada piscando nem girando */
+@media (prefers-reduced-motion: reduce) {
+  .atual h2::before,
+  .girando {
+    animation: none;
+  }
+
+  .painel button:active:not(:disabled) {
+    transform: none;
+  }
 }

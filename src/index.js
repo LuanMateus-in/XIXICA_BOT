@@ -1,6 +1,6 @@
 import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
 import { LavalinkManager } from 'lavalink-client';
-import { ErroMusica, pular, listarFila, remover } from './musica.js';
+import { ErroMusica, mensagemDeErro, adicionar, buscar, pular, listarFila, remover } from './musica.js';
 import { iniciarServidor } from './web.js';
 
 // quanto tempo o bot espera na call depois que a fila acaba
@@ -191,30 +191,23 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
       // Se o player acabou de ser criado e nada chegou a tocar, o queueEnd nunca dispara
       // e o bot ficaria na call pra sempre. Nesses casos quem destrói o player é o próprio /tocar.
+      let musica;
       try {
         if(criadoAgora) await player.connect();
-
-        const resultado = await player.search({ query: busca, source: 'ytsearch' }, interaction.user);
-        if(!resultado.tracks.length){
-          if(criadoAgora) await player.destroy();
-          await interaction.editReply(`Não encontrei nada para "${busca}"`);
-          return;
-        }
-
-        const musica = resultado.tracks[0];
-        await player.queue.add(musica);
-        // a lib não emite evento quando algo entra na fila: avisa o painel na mão
-        // (se nada estava tocando, o trackStart logo em seguida avisa de novo, sem problema)
-        notificar(interaction.guildId);
-        // o "Tocando agora" quem manda é o evento trackStart
-        await interaction.editReply(`✅ Adicionada: **${musica.info.title}** - ${musica.info.author}`);
-        if(!player.playing){
-          await player.play();
-        }
+        // buscar lança ErroMusica se não achar nada; no Discord não tem escolha: vai o 1º resultado
+        const [primeira] = await buscar(player, busca, interaction.user);
+        musica = await adicionar(player, primeira);
       } catch (erro) {
         if(criadoAgora) await player.destroy().catch(console.error);
         throw erro; // o catch lá de baixo avisa o usuário
       }
+
+      // fora do try: se a resposta falhar, a música já está tocando e o bot não deve sair da call
+      // a lib não emite evento quando algo entra na fila: avisa o painel na mão
+      // (se nada estava tocando, o trackStart logo em seguida avisa de novo, sem problema)
+      notificar(interaction.guildId);
+      // o "Tocando agora" quem manda é o evento trackStart
+      await interaction.editReply(`✅ Adicionada: **${musica.titulo}** - ${musica.autor}`);
     }
 
     if(interaction.commandName === 'pular'){
@@ -269,13 +262,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
     }
   } catch (erro) {
-    // ErroMusica é um erro esperado (ex.: fila vazia): mostra a mensagem dele.
-    // Qualquer outro erro é inesperado: loga no terminal e mostra uma mensagem genérica.
-    let mensagem = erro.message;
-    if(!(erro instanceof ErroMusica)){
-      console.error(erro);
-      mensagem = 'Deu erro ao executar esse comando 😕';
-    }
+    // mesma regra do painel: ErroMusica mostra a mensagem dele, o resto vira mensagem genérica
+    const mensagem = mensagemDeErro(erro);
 
     // avisa o usuário, mas só se ainda não respondemos (responder duas vezes gera outro erro)
     // o próprio aviso também pode falhar (ex.: interação expirou), então não deixa derrubar o bot

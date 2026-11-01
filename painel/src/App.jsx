@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { socket } from './socket.js';
+import Busca from './Busca.jsx';
 import Fila from './Fila.jsx';
+import { IconeMusica } from './Icones.jsx';
 import './App.css';
 
 // http://localhost:5173/?guild=123 -> '123' (null se não tiver)
@@ -10,6 +12,46 @@ const guildId = new URLSearchParams(window.location.search).get('guild');
 export default function App() {
   const [fila, setFila] = useState(null);       // null = ainda não recebi nada
   const [conectado, setConectado] = useState(false);
+  const [erro, setErro] = useState(null);       // mensagem de erro de uma ação (some sozinha)
+  const timerErro = useRef(null);               // useRef: guarda o timer sem redesenhar a tela
+
+  // mostra o erro por 4 segundos; um erro novo reinicia a contagem
+  function mostrarErro(mensagem) {
+    clearTimeout(timerErro.current);
+    setErro(mensagem);
+    timerErro.current = setTimeout(() => setErro(null), 4000);
+  }
+
+  // Pede uma ação ao bot e devolve uma Promise com a resposta (o acknowledgement do servidor).
+  // Deu certo: resolve com a resposta ({ ok: true, ...dados }).
+  // Deu errado: o PRÓPRIO pedir mostra o erro e resolve com null. Assim existe um lugar só
+  // que exibe erros, e quem chama sem await (os botões ✕ e Pular) não gera "unhandled rejection".
+  // Quem precisa da resposta faz: const r = await pedir(...); if (!r) return;
+  // tempoLimite: se o bot não responder (ex.: caiu no meio), avisa em vez de ficar esperando
+  function pedir(nome, dados, tempoLimite = 5000) {
+    return new Promise((resolve) => {
+      socket.timeout(tempoLimite).emit(nome, dados, (erroDeTempo, resposta) => {
+        if (erroDeTempo) {
+          mostrarErro('O bot não respondeu, tente de novo');
+          resolve(null);
+        } else if (!resposta.ok) {
+          mostrarErro(resposta.erro);
+          resolve(null);
+        } else {
+          // ações como remover/pular não precisam disso: a fila nova chega pelo evento 'fila'
+          resolve(resposta);
+        }
+      });
+    });
+  }
+
+  // posicao começa em 0; o id é da música que a pessoa está VENDO nessa posição
+  // (o servidor confere, pra não remover a música errada se a fila mudou)
+  const aoRemover = (posicao, id) => pedir('remover', { posicao, id });
+  const aoPular = (id) => pedir('pular', { id });
+
+  // ao sair da página, cancela o timer pendente do erro
+  useEffect(() => () => clearTimeout(timerErro.current), []);
 
   useEffect(() => {
     if (!guildId) return;
@@ -58,15 +100,36 @@ export default function App() {
   } else if (fila === null) {
     // conectado, mas o primeiro estado ainda não chegou
     conteudo = <p className="aviso">Carregando a fila...</p>;
+  } else if (!fila.naCall) {
+    conteudo = (
+      <div className="vazio">
+        <IconeMusica tamanho={36} />
+        <p>O bot não está em nenhuma call</p>
+        <p className="aviso">Use /tocar no Discord para chamá-lo</p>
+      </div>
+    );
   } else if (!fila.atual && fila.proximas.length === 0) {
-    conteudo = <p className="aviso">O bot não está tocando nada</p>;
+    // na call, esperando os 2 minutos antes de sair: dá pra buscar e adicionar
+    conteudo = (
+      <div className="vazio">
+        <IconeMusica tamanho={36} />
+        <p>Nada tocando agora</p>
+        <p className="aviso">Busque uma música acima para começar</p>
+      </div>
+    );
   } else {
-    conteudo = <Fila atual={fila.atual} proximas={fila.proximas} />;
+    conteudo = (
+      <Fila atual={fila.atual} proximas={fila.proximas} aoRemover={aoRemover} aoPular={aoPular} />
+    );
   }
 
   return (
     <main className="painel">
       <h1>XIXICA</h1>
+      {erro && <p className="erro" role="alert">{erro}</p>}
+      {/* só com a fila carregada: ao reconectar o socket é novo e os resultados guardados
+          no servidor se perdem, então faz sentido a lista da busca sumir junto */}
+      {guildId && conectado && fila !== null && <Busca pedir={pedir} naCall={fila.naCall} />}
       {conteudo}
     </main>
   );

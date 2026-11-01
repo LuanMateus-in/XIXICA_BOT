@@ -2,7 +2,9 @@ import express from 'express';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
-import { listarFila } from './musica.js';
+import {
+  ErroMusica, adicionar, buscar, conferirId, listarFila, mensagemDeErro, pular, remover, resumirMusica,
+} from './musica.js';
 
 const PORTA = process.env.PORT ?? 3000;
 
@@ -13,7 +15,8 @@ const PASTA_PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 export function iniciarServidor(lavalink) {
   const app = express();
   const servidor = createServer(app);
-  // CORS: o React em desenvolvimento vai rodar em outra porta (5173)
+  // CORS: o React em desenvolvimento roda em outra porta (5173). Se o painel der erro de CORS,
+  // confira a porta do Vite (o painel/vite.config.js trava em 5173 com strictPort)
   const io = new Server(servidor, { cors: { origin: 'http://localhost:5173' } });
 
   // arquivos da pasta public ficam acessíveis direto: public/teste.html -> /teste.html
@@ -21,10 +24,12 @@ export function iniciarServidor(lavalink) {
 
   // Monta o que o painel precisa ver de um servidor do Discord.
   // Atenção: aqui NÃO pode lançar erro se não houver player, é um estado normal.
+  // naCall separa dois estados que têm a mesma fila vazia: "bot fora da call" (a busca do
+  // painel não funciona) e "bot na call esperando os 2 minutos" (a busca funciona).
   function montarEstado(guildId) {
     const player = lavalink.getPlayer(guildId);
-    if (!player) return { atual: null, proximas: [] };
-    return listarFila(player);
+    if (!player) return { naCall: false, atual: null, proximas: [] };
+    return { naCall: true, ...listarFila(player) };
   }
 
   io.on('connection', (socket) => {
@@ -39,8 +44,103 @@ export function iniciarServidor(lavalink) {
       }
 
       socket.join(guildId);
+      // As ações (remover, pular) usam SÓ este guildId, nunca um que venha junto do pedido:
+      // senão qualquer um poderia mexer em qualquer servidor. (Na Etapa 7 o token é validado aqui.)
+      socket.data.guildId = guildId;
+      // resultados de uma busca feita em outro servidor não valem aqui
+      socket.data.resultados = null;
       // quem acabou de entrar recebe o estado atual na hora, sem esperar a próxima mudança
       socket.emit('fila', montarEstado(guildId));
+    });
+
+    // Registra uma ação vinda do painel. O front chama socket.emit(nome, dados, resposta)
+    // e a "resposta" (acknowledgement) devolve só pra quem pediu:
+    // { ok: true } ou { ok: false, erro: 'mensagem pro usuário' }
+    // Se executar devolver um objeto, ele vai junto: { resultados } -> { ok: true, resultados }
+    function acao(nome, executar) {
+      socket.on(nome, async (...args) => {
+        // A função de resposta é sempre o ÚLTIMO argumento, se existir. Não dá pra assumir
+        // (dados, resposta): num emit('adicionar', callback) sem dados, ela chega como 1º argumento.
+        // Sem função de resposta: só não responde, em vez de quebrar.
+        const responder = typeof args.at(-1) === 'function' ? args.pop() : () => {};
+        const dados = args[0];
+        try {
+          const retorno = await executar(dados);
+          responder({ ...retorno, ok: true });
+        } catch (erro) {
+          responder({ ok: false, erro: mensagemDeErro(erro) });
+        }
+      });
+    }
+
+    // o player do servidor em que ESTE socket entrou
+    // semPlayer: a mensagem muda conforme a ação (pra buscar, o bot precisa estar na call)
+    function pegarPlayer(semPlayer = 'Não estou tocando nada') {
+      if (!socket.data.guildId) throw new ErroMusica('Entre em um servidor primeiro');
+      const player = lavalink.getPlayer(socket.data.guildId);
+      if (!player) throw new ErroMusica(semPlayer);
+      return player;
+    }
+
+    // O painel não sabe em qual canal de voz entrar, então só busca/adiciona com o bot já na call.
+    // (Na Etapa 7, o comando que manda o link do painel é quem cria o player.)
+    const SEM_CALL = 'Chame o bot na call primeiro com /tocar';
+    const MAX_TEXTO_BUSCA = 200;
+
+    // dados: { texto } -> devolve { resultados: [resumos] }
+    // As tracks de verdade ficam guardadas AQUI no servidor (socket.data.resultados);
+    // o front só aponta qual quer pelo índice. Nunca carregamos algo que venha do cliente
+    // (um "encoded" ou uma URL), só o que o próprio servidor mostrou.
+    // A memória é liberada sozinha quando o socket desconecta.
+    // TODO (Etapa 7): limitar a UMA busca em andamento por socket. O front já impede duas ao
+    //   mesmo tempo, mas o servidor não; com o link nas mãos dos amigos, alguém pode disparar
+    //   várias (de propósito ou por um script), e bloqueio de IP pelo YouTube é o risco nº 1 do
+    //   projeto. Hoje tudo roda em 127.0.0.1, então ainda não importa.
+    acao('buscar', async (dados) => {
+      const texto = typeof dados?.texto === 'string' ? dados.texto.trim() : '';
+      if (!texto) throw new ErroMusica('Digite o que quer buscar');
+      if (texto.length > MAX_TEXTO_BUSCA) {
+        throw new ErroMusica(`Busca muito longa (máximo ${MAX_TEXTO_BUSCA} caracteres)`);
+      }
+
+      // requester do painel: por ora genérico; na Etapa 7, com login, vira o nome real
+      const tracks = await buscar(pegarPlayer(SEM_CALL), texto, { username: 'painel' });
+      socket.data.resultados = tracks;
+      return { resultados: tracks.map(resumirMusica) };
+    });
+
+    // dados: { indice, id } -> posição na lista de resultados (começa em 0) e id do resultado visto
+    acao('adicionar', async (dados) => {
+      if (!Number.isInteger(dados?.indice) || typeof dados.id !== 'string') {
+        throw new ErroMusica('Pedido inválido');
+      }
+      if (!socket.data.resultados) throw new ErroMusica('Faça uma busca primeiro');
+      const track = socket.data.resultados[dados.indice];
+      if (!track) throw new ErroMusica('Os resultados mudaram, busque de novo');
+      // ex.: a pessoa buscou de novo e clicou num item da lista antiga, que ainda estava na tela
+      conferirId(track, dados.id, 'Os resultados mudaram, busque de novo');
+
+      await adicionar(pegarPlayer(SEM_CALL), track);
+      // a lib não emite evento quando algo entra na fila: avisa todo mundo na mão
+      // (se nada estava tocando, o trackStart logo em seguida avisa de novo, sem problema)
+      notificar(socket.data.guildId);
+    });
+
+    // dados: { posicao, id } -> posição na lista de próximas (começa em 0) e id da música vista
+    acao('remover', async (dados) => {
+      if (!Number.isInteger(dados?.posicao) || typeof dados.id !== 'string') {
+        throw new ErroMusica('Pedido inválido');
+      }
+      await remover(pegarPlayer(), dados.posicao, dados.id);
+      // remover não gera evento na lib: avisa todo mundo na mão
+      notificar(socket.data.guildId);
+    });
+
+    // dados: { id } -> id da música atual que a pessoa está vendo
+    acao('pular', async (dados) => {
+      if (typeof dados?.id !== 'string') throw new ErroMusica('Pedido inválido');
+      await pular(pegarPlayer(), dados.id);
+      // sem notificar aqui: quem avisa é o trackStart (próxima música) ou o queueEnd (era a última)
     });
   });
 
