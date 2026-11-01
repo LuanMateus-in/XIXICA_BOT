@@ -1,2 +1,6 @@
 .env
 node_modules
+lavalink/*.jar
+lavalink/plugins/
+lavalink/application.yml
+.lavalink-backup/

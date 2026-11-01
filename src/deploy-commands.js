@@ -16,8 +16,30 @@ const commands = [
     .setName('ping')
     .setDescription('Responde com Pong!'),
   new SlashCommandBuilder()
-    .setName('entrar')
-    .setDescription('Entra no seu canal de voz e toca um som'),
+    .setName('tocar')
+    .setDescription('Toca uma música do YouTube')
+    .addStringOption((opcao) =>
+      opcao
+        .setName('busca')
+        .setDescription('Nome da música ou link')
+        .setRequired(true),
+    ),
+  new SlashCommandBuilder()
+    .setName('pular')
+    .setDescription('Pula para a próxima música'),
+  new SlashCommandBuilder()
+    .setName('fila')
+    .setDescription('Mostra a música atual e as próximas'),
+  new SlashCommandBuilder()
+    .setName('remover')
+    .setDescription('Remove uma música da fila')
+    .addIntegerOption((opcao) =>
+      opcao
+        .setName('posicao')
+        .setDescription('Número da música na /fila')
+        .setRequired(true)
+        .setMinValue(1),
+    ),
   new SlashCommandBuilder()
     .setName('sair')
     .setDescription('Sai do canal de voz'),
