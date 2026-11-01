@@ -2,9 +2,13 @@ import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
 import { LavalinkManager } from 'lavalink-client';
 import { ErroMusica, mensagemDeErro, adicionar, buscar, pular, listarFila, remover } from './musica.js';
 import { iniciarServidor } from './web.js';
+import { criarSessao, VALIDADE_SESSAO } from './sessoes.js';
 
 // quanto tempo o bot espera na call depois que a fila acaba
 const TEMPO_PARA_SAIR = 2 * 60 * 1000; // 2 minutos
+
+// endereço base do link que o /painel manda (o Express serve o painel nele)
+const PAINEL_URL = process.env.PAINEL_URL ?? 'http://localhost:3000';
 
 // GuildVoiceStates: necessário para saber em qual canal de voz o usuário está
 const client = new Client({
@@ -64,6 +68,46 @@ function pegarPlayer(guildId) {
   return player;
 }
 
+// Quem pediu, no formato que o musica.js usa pro "pedida por".
+// displayName: o apelido no servidor (ou o nome global), o mesmo que aparece no Discord.
+// O mesmo formato vale pro /tocar e pra sessão do painel, então os dois mostram o mesmo nome.
+function quemPediu(interaction) {
+  return { id: interaction.user.id, username: interaction.member?.displayName ?? interaction.user.username };
+}
+
+// Garante um player na call de quem chamou o comando (/tocar e /painel precisam disso).
+// Devolve { player, criadoAgora }: o /tocar usa o criadoAgora pra destruir o player se a busca falhar.
+// Lança ErroMusica se a pessoa não estiver em call ou se o bot estiver em OUTRA call
+// (não deixa ninguém mexer numa call em que não está).
+async function garantirPlayer(interaction) {
+  const canal = interaction.member.voice.channel;
+  if(!canal) throw new ErroMusica('Entre em um canal de voz primeiro');
+
+  // um player por servidor: reaproveita se já existir
+  const existente = client.lavalink.getPlayer(interaction.guildId);
+  if(existente){
+    if(existente.voiceChannelId !== canal.id){
+      throw new ErroMusica(`Já estou em <#${existente.voiceChannelId}>, entre lá primeiro`);
+    }
+    return { player: existente, criadoAgora: false };
+  }
+
+  const player = client.lavalink.createPlayer({
+    guildId: interaction.guildId,
+    voiceChannelId: canal.id,
+    textChannelId: interaction.channelId,
+    selfDeaf: true,
+    volume: 100,
+  });
+  try {
+    await player.connect();
+  } catch (erro) {
+    await player.destroy().catch(console.error);
+    throw erro;
+  }
+  return { player, criadoAgora: true };
+}
+
 // ---------- Eventos do player: o bot falando sozinho ----------
 
 // timers de "sair da call", um por servidor
@@ -115,6 +159,13 @@ client.lavalink.on('playerDestroy', (player, motivo) => {
 client.lavalink.on('queueEnd', (player) => {
   // a lib já zerou a queue.current: o painel mostra a fila vazia
   notificar(player.guildId);
+  agendarSaida(player);
+});
+
+// Agenda a saída da call daqui a TEMPO_PARA_SAIR, se nada voltar a tocar até lá
+// (o trackStart cancela). Chamada no queueEnd e quando um player nasce sem música
+// (/painel): nesse caso o queueEnd nunca dispara e, sem isto, o bot ficaria na call pra sempre.
+function agendarSaida(player) {
   clearTimeout(timersSaida.get(player.guildId));
 
   const timer = setTimeout(async () => {
@@ -133,7 +184,7 @@ client.lavalink.on('queueEnd', (player) => {
   }, TEMPO_PARA_SAIR);
 
   timersSaida.set(player.guildId, timer);
-});
+}
 
 client.once(Events.ClientReady, async (c) => {
   console.log(`Bot online como ${c.user.tag}`);
@@ -151,51 +202,20 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if(interaction.commandName === 'tocar'){
-      const canal = interaction.member.voice.channel;
-      if(!canal){
-        await interaction.reply({
-          content: 'Entre em um canal de voz primeiro',
-          flags: MessageFlags.Ephemeral,
-        });
-        return;
-      }
-
-      // um player por servidor: reaproveita se já existir
-      let player = client.lavalink.getPlayer(interaction.guildId);
-      const criadoAgora = !player;
-
-      // o bot já está em outra call: não deixa colocar música numa call em que a pessoa não está
-      // (fica antes do deferReply pra resposta poder ser ephemeral)
-      if(!criadoAgora && player.voiceChannelId !== canal.id){
-        await interaction.reply({
-          content: `Já estou tocando em <#${player.voiceChannelId}>, entre lá para pedir músicas`,
-          flags: MessageFlags.Ephemeral,
-        });
-        return;
-      }
-
+      // Antes do deferReply: se a pessoa não estiver em call ou o bot estiver em outra,
+      // o erro sai como resposta ephemeral (pelo catch lá de baixo), visível só pra ela
+      const { player, criadoAgora } = await garantirPlayer(interaction);
       const busca = interaction.options.getString('busca');
 
       // a busca pode passar dos 3 segundos, então avisa o Discord que a resposta vem depois
       await interaction.deferReply();
 
-      if(criadoAgora){
-        player = client.lavalink.createPlayer({
-          guildId: interaction.guildId,
-          voiceChannelId: canal.id,
-          textChannelId: interaction.channelId,
-          selfDeaf: true,
-          volume: 100,
-        });
-      }
-
       // Se o player acabou de ser criado e nada chegou a tocar, o queueEnd nunca dispara
       // e o bot ficaria na call pra sempre. Nesses casos quem destrói o player é o próprio /tocar.
       let musica;
       try {
-        if(criadoAgora) await player.connect();
         // buscar lança ErroMusica se não achar nada; no Discord não tem escolha: vai o 1º resultado
-        const [primeira] = await buscar(player, busca, interaction.user);
+        const [primeira] = await buscar(player, busca, quemPediu(interaction));
         musica = await adicionar(player, primeira);
       } catch (erro) {
         if(criadoAgora) await player.destroy().catch(console.error);
@@ -208,6 +228,32 @@ client.on(Events.InteractionCreate, async (interaction) => {
       notificar(interaction.guildId);
       // o "Tocando agora" quem manda é o evento trackStart
       await interaction.editReply(`✅ Adicionada: **${musica.titulo}** - ${musica.autor}`);
+    }
+
+    if(interaction.commandName === 'painel'){
+      // coloca o bot na call de quem chamou (ou confirma que ele já está nela)
+      const { player, criadoAgora } = await garantirPlayer(interaction);
+      // player novo e sem música: o queueEnd nunca vai disparar, então a saída é agendada aqui
+      // (se alguém adicionar música pelo painel antes disso, o trackStart cancela)
+      if(criadoAgora) agendarSaida(player);
+
+      // o link é um "ingresso" pessoal: vale pra este servidor, como esta pessoa
+      const { id, username } = quemPediu(interaction);
+      const token = criarSessao({ guildId: interaction.guildId, userId: id, nome: username });
+      const horas = Math.round(VALIDADE_SESSAO / (60 * 60 * 1000));
+
+      // ephemeral: só quem pediu vê o link. Num canal de texto, o servidor inteiro veria
+      // e poderia usar o painel no nome dessa pessoa.
+      await interaction.reply({
+        content:
+          `🎛️ **Seu painel:** ${PAINEL_URL}/?token=${token}\n` +
+          `-# Link pessoal: as músicas que você adicionar aparecem no seu nome. ` +
+          `Não compartilhe. Vale por ${horas > 0 ? `${horas}h` : 'pouco tempo'}.`,
+        flags: MessageFlags.Ephemeral,
+      });
+
+      // o bot pode ter acabado de entrar na call: quem já está com o painel aberto vê na hora
+      notificar(interaction.guildId);
     }
 
     if(interaction.commandName === 'pular'){

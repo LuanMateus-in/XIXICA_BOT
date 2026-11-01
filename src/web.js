@@ -1,4 +1,5 @@
 import express from 'express';
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
@@ -6,22 +7,26 @@ import {
   ErroMusica, adicionar, buscar, conferirId, listarFila, mensagemDeErro, mover, pular, remover,
   resumirMusica,
 } from './musica.js';
+import { validarSessao } from './sessoes.js';
 
 const PORTA = process.env.PORT ?? 3000;
 
-// caminho absoluto da pasta "public" (na raiz do projeto, ao lado de src/),
+// o build do React (npm run build dentro de painel/). Caminho absoluto a partir deste arquivo,
 // assim funciona não importa de qual pasta o bot foi iniciado
-const PASTA_PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
+const PASTA_PAINEL = fileURLToPath(new URL('../painel/dist', import.meta.url));
 
 export function iniciarServidor(lavalink) {
   const app = express();
   const servidor = createServer(app);
-  // CORS: o React em desenvolvimento roda em outra porta (5173). Se o painel der erro de CORS,
-  // confira a porta do Vite (o painel/vite.config.js trava em 5173 com strictPort)
-  const io = new Server(servidor, { cors: { origin: 'http://localhost:5173' } });
+  // Sem CORS: a página e o socket vêm do MESMO endereço. Em produção o Express serve o build;
+  // em desenvolvimento o Vite (5173) repassa o /socket.io pra cá (proxy no painel/vite.config.js).
+  const io = new Server(servidor);
 
-  // arquivos da pasta public ficam acessíveis direto: public/teste.html -> /teste.html
-  app.use(express.static(PASTA_PUBLIC));
+  // o painel pronto: localhost:3000/ -> painel/dist/index.html
+  app.use(express.static(PASTA_PAINEL));
+  if (!existsSync(PASTA_PAINEL)) {
+    console.warn('Painel sem build: rode "npm run build" dentro de painel/ (ou use o "npm run dev" dele)');
+  }
 
   // Monta o que o painel precisa ver de um servidor do Discord.
   // Atenção: aqui NÃO pode lançar erro se não houver player, é um estado normal.
@@ -33,28 +38,29 @@ export function iniciarServidor(lavalink) {
     return { naCall: true, ...listarFila(player) };
   }
 
+  // Middleware: roda ANTES de a conexão existir (e a cada reconexão).
+  // O front manda o token do link em io({ auth: { token } }). Token inválido ou vencido:
+  // a conexão é recusada e nenhum estado vaza. Válido: o socket já nasce sabendo em qual
+  // servidor do Discord está e quem é. O guildId nunca vem do cliente.
+  io.use((socket, next) => {
+    const sessao = validarSessao(socket.handshake.auth?.token);
+    if (!sessao) {
+      // a mensagem chega no front (connect_error); o data.sessao diz que é problema do link,
+      // e não do bot fora do ar
+      const erro = new Error('Link inválido ou expirado, use /painel de novo no Discord');
+      erro.data = { sessao: 'invalida' };
+      return next(erro);
+    }
+    socket.data.guildId = sessao.guildId;
+    // no formato do "pedida por" (o mesmo que o /tocar usa)
+    socket.data.usuario = { id: sessao.userId, username: sessao.nome };
+    next();
+  });
+
   io.on('connection', (socket) => {
-    // o front avisa qual servidor do Discord quer acompanhar
-    // (por enquanto, qualquer guildId vale; a segurança vem na Etapa 7)
-    socket.on('entrar', (guildId) => {
-      if (typeof guildId !== 'string') return;
-
-      // sai da sala anterior, se o front trocar de servidor (socket.id é a sala "pessoal" do socket)
-      for (const sala of socket.rooms) {
-        if (sala !== socket.id) socket.leave(sala);
-      }
-
-      socket.join(guildId);
-      // As ações (remover, pular) usam SÓ este guildId, nunca um que venha junto do pedido:
-      // senão qualquer um poderia mexer em qualquer servidor. (Na Etapa 7 o token é validado aqui.)
-      // resultados de uma busca feita em OUTRO servidor não valem aqui. No mesmo servidor
-      // eles ficam: o painel reemite 'entrar' pra pedir o estado de novo (ex.: depois de um
-      // mover recusado), e isso não pode apagar a busca que a pessoa tem aberta na tela.
-      if (socket.data.guildId !== guildId) socket.data.resultados = null;
-      socket.data.guildId = guildId;
-      // quem acabou de entrar recebe o estado atual na hora, sem esperar a próxima mudança
-      socket.emit('fila', montarEstado(guildId));
-    });
+    // entra direto na sala do seu servidor e já recebe o estado atual
+    socket.join(socket.data.guildId);
+    socket.emit('fila', montarEstado(socket.data.guildId));
 
     // Registra uma ação vinda do painel. O front chama socket.emit(nome, dados, resposta)
     // e a "resposta" (acknowledgement) devolve só pra quem pediu:
@@ -76,40 +82,48 @@ export function iniciarServidor(lavalink) {
       });
     }
 
-    // o player do servidor em que ESTE socket entrou
+    // o player do servidor desta sessão
     // semPlayer: a mensagem muda conforme a ação (pra buscar, o bot precisa estar na call)
     function pegarPlayer(semPlayer = 'Não estou tocando nada') {
-      if (!socket.data.guildId) throw new ErroMusica('Entre em um servidor primeiro');
       const player = lavalink.getPlayer(socket.data.guildId);
       if (!player) throw new ErroMusica(semPlayer);
       return player;
     }
 
-    // O painel não sabe em qual canal de voz entrar, então só busca/adiciona com o bot já na call.
-    // (Na Etapa 7, o comando que manda o link do painel é quem cria o player.)
-    const SEM_CALL = 'Chame o bot na call primeiro com /tocar';
+    // O painel não sabe em qual canal de voz entrar: quem coloca o bot na call é o Discord
+    const SEM_CALL = 'Chame o bot na call com /painel ou /tocar no Discord';
     const MAX_TEXTO_BUSCA = 200;
+
+    // Devolve o estado atual só pra quem pediu (pelo acknowledgement).
+    // O painel usa pra se corrigir quando uma ação otimista é recusada (ex.: mover).
+    acao('estado', () => ({ estado: montarEstado(socket.data.guildId) }));
 
     // dados: { texto } -> devolve { resultados: [resumos] }
     // As tracks de verdade ficam guardadas AQUI no servidor (socket.data.resultados);
     // o front só aponta qual quer pelo índice. Nunca carregamos algo que venha do cliente
     // (um "encoded" ou uma URL), só o que o próprio servidor mostrou.
     // A memória é liberada sozinha quando o socket desconecta.
-    // TODO (Etapa 7): limitar a UMA busca em andamento por socket. O front já impede duas ao
-    //   mesmo tempo, mas o servidor não; com o link nas mãos dos amigos, alguém pode disparar
-    //   várias (de propósito ou por um script), e bloqueio de IP pelo YouTube é o risco nº 1 do
-    //   projeto. Hoje tudo roda em 127.0.0.1, então ainda não importa.
     acao('buscar', async (dados) => {
       const texto = typeof dados?.texto === 'string' ? dados.texto.trim() : '';
       if (!texto) throw new ErroMusica('Digite o que quer buscar');
       if (texto.length > MAX_TEXTO_BUSCA) {
         throw new ErroMusica(`Busca muito longa (máximo ${MAX_TEXTO_BUSCA} caracteres)`);
       }
+      // UMA busca em andamento por socket. O front já impede duas ao mesmo tempo, mas o
+      // servidor não pode confiar nisso: alguém com o link (ou um script) poderia disparar
+      // várias, e bloqueio de IP pelo YouTube é o risco nº 1 do projeto.
+      if (socket.data.buscando) throw new ErroMusica('Espere a busca anterior terminar');
 
-      // requester do painel: por ora genérico; na Etapa 7, com login, vira o nome real
-      const tracks = await buscar(pegarPlayer(SEM_CALL), texto, { username: 'painel' });
-      socket.data.resultados = tracks;
-      return { resultados: tracks.map(resumirMusica) };
+      socket.data.buscando = true;
+      try {
+        // requester = quem está com o link: o "pedida por" mostra o nome real
+        const tracks = await buscar(pegarPlayer(SEM_CALL), texto, socket.data.usuario);
+        socket.data.resultados = tracks;
+        return { resultados: tracks.map(resumirMusica) };
+      } finally {
+        // finally: libera mesmo se a busca der erro (senão o socket ficaria travado pra sempre)
+        socket.data.buscando = false;
+      }
     });
 
     // dados: { indice, id } -> posição na lista de resultados (começa em 0) e id do resultado visto

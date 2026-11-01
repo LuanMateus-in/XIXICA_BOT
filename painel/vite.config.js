@@ -5,10 +5,13 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // O CORS do bot (src/web.js) só libera http://localhost:5173.
-    // strictPort: se a 5173 estiver ocupada, o Vite PARA com erro em vez de subir na 5174
-    // (que quebraria o painel com um erro de CORS bem mais difícil de entender)
+    // strictPort: se a 5173 estiver ocupada, o Vite PARA com erro em vez de subir em outra porta
     port: 5173,
     strictPort: true,
+    // em desenvolvimento, o Vite repassa o Socket.IO para o bot: o front usa io() sem URL
+    // nos dois modos (dev e build servido pelo Express), e o CORS deixa de ser necessário
+    proxy: {
+      '/socket.io': { target: 'http://localhost:3000', ws: true },
+    },
   },
 })

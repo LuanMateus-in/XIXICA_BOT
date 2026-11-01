@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
-import { socket } from './socket.js';
+import { socket, token } from './socket.js';
 import Busca from './Busca.jsx';
 import Fila from './Fila.jsx';
 import { IconeMusica } from './Icones.jsx';
 import './App.css';
 
-// http://localhost:5173/?guild=123 -> '123' (null se não tiver)
-// É assim que o link mandado pelo bot vai chegar na Etapa 7 (com um token ao lado)
-const guildId = new URLSearchParams(window.location.search).get('guild');
-
 export default function App() {
   const [fila, setFila] = useState(null);       // null = ainda não recebi nada
   const [conectado, setConectado] = useState(false);
+  // mensagem quando o servidor recusa o link (token inválido ou expirado); null = tudo certo
+  const [linkInvalido, setLinkInvalido] = useState(null);
   const [erro, setErro] = useState(null);       // mensagem de erro de uma ação (some sozinha)
   const timerErro = useRef(null);               // useRef: guarda o timer sem redesenhar a tela
 
@@ -64,8 +62,10 @@ export default function App() {
       // O servidor recusou (o pedir já mostrou o erro) e a tela está com uma ordem que não
       // existe. Não dá pra só restaurar uma cópia de antes: se um 'fila' legítimo chegou nesse
       // meio-tempo (ex.: outra música começou), apagaria a verdade com dados velhos.
-      // A fonte da verdade é o servidor: reemitir 'entrar' faz ele mandar o estado atual.
-      socket.emit('entrar', guildId);
+      // A fonte da verdade é o servidor: a ação 'estado' devolve a fila atual só pra quem pediu.
+      const atual = await pedir('estado');
+      if (atual) setFila(atual.estado);
+      // se até isso falhar, o próximo 'fila' do servidor corrige a tela
     }
   }
 
@@ -73,13 +73,13 @@ export default function App() {
   useEffect(() => () => clearTimeout(timerErro.current), []);
 
   useEffect(() => {
-    if (!guildId) return;
+    if (!token) return;
 
-    // Roda a CADA conexão, inclusive nas reconexões: quando a conexão cai
-    // (ex.: o bot reiniciou) o servidor esquece a sala, então é preciso entrar de novo.
+    // Roda a CADA conexão, inclusive nas reconexões. Não precisa mais pedir pra entrar
+    // na sala: o servidor valida o token, coloca o socket na sala e manda a fila sozinho.
     function aoConectar() {
       setConectado(true);
-      socket.emit('entrar', guildId);
+      setLinkInvalido(null);
     }
     function aoDesconectar() {
       setConectado(false);
@@ -87,12 +87,21 @@ export default function App() {
       // em vez de piscar a fila de antes da queda
       setFila(null);
     }
+    // A conexão foi recusada ou não chegou no bot. Dois casos bem diferentes:
+    // - o servidor recusou o token (o middleware manda data.sessao): o link não vale mais,
+    //   e o Socket.IO NÃO tenta de novo. A pessoa precisa de um link novo.
+    // - o bot está fora do ar (erro de rede, sem data): o Socket.IO continua tentando
+    //   sozinho, e a tela segue em "Conectando ao bot...".
+    function aoFalharConexao(erro) {
+      if (erro.data?.sessao === 'invalida') setLinkInvalido(erro.message);
+    }
     function aoReceberFila(estado) {
       setFila(estado);
     }
 
     socket.on('connect', aoConectar);
     socket.on('disconnect', aoDesconectar);
+    socket.on('connect_error', aoFalharConexao);
     socket.on('fila', aoReceberFila);
 
     // se o socket conectou antes deste efeito rodar, o 'connect' já passou e não vem de novo
@@ -103,16 +112,26 @@ export default function App() {
     return () => {
       socket.off('connect', aoConectar);
       socket.off('disconnect', aoDesconectar);
+      socket.off('connect_error', aoFalharConexao);
       socket.off('fila', aoReceberFila);
     };
   }, []);
 
   let conteudo;
-  if (!guildId) {
+  if (!token) {
     conteudo = (
-      <p className="aviso">
-        Falta o servidor no link. Use o formato <code>?guild=ID_DO_SERVIDOR</code>
-      </p>
+      <div className="vazio">
+        <IconeMusica tamanho={36} />
+        <p>Abra o painel pelo seu link</p>
+        <p className="aviso">Use /painel no Discord para receber o link</p>
+      </div>
+    );
+  } else if (linkInvalido) {
+    conteudo = (
+      <div className="vazio">
+        <IconeMusica tamanho={36} />
+        <p>{linkInvalido}</p>
+      </div>
     );
   } else if (!conectado) {
     conteudo = <p className="aviso">Conectando ao bot...</p>;
@@ -124,7 +143,7 @@ export default function App() {
       <div className="vazio">
         <IconeMusica tamanho={36} />
         <p>O bot não está em nenhuma call</p>
-        <p className="aviso">Use /tocar no Discord para chamá-lo</p>
+        <p className="aviso">Use /painel ou /tocar no Discord para chamá-lo</p>
       </div>
     );
   } else if (!fila.atual && fila.proximas.length === 0) {
@@ -154,7 +173,7 @@ export default function App() {
       {erro && <p className="erro" role="alert">{erro}</p>}
       {/* só com a fila carregada: ao reconectar o socket é novo e os resultados guardados
           no servidor se perdem, então faz sentido a lista da busca sumir junto */}
-      {guildId && conectado && fila !== null && <Busca pedir={pedir} naCall={fila.naCall} />}
+      {conectado && fila !== null && <Busca pedir={pedir} naCall={fila.naCall} />}
       {conteudo}
     </main>
   );

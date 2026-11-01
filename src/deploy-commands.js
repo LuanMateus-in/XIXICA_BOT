@@ -41,6 +41,9 @@ const commands = [
         .setMinValue(1),
     ),
   new SlashCommandBuilder()
+    .setName('painel')
+    .setDescription('Chama o bot na sua call e manda o seu link do painel (só você vê)'),
+  new SlashCommandBuilder()
     .setName('sair')
     .setDescription('Sai do canal de voz'),
 ].map((cmd) => cmd.toJSON()); // converte cada builder no formato que a API espera

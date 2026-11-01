@@ -90,6 +90,9 @@ export async function buscar(player, texto, requester) {
 // Coloca a música no fim da fila e, se nada estiver tocando, começa a tocar.
 // É a ÚNICA porta de entrada da fila (Discord e painel), então é aqui que cada entrada
 // ganha o seu uid. Devolve o resumo da entrada adicionada.
+// TODO (Etapa 7B): playlists TAMBÉM entram por aqui (ou por um irmão que faça o mesmo:
+//   uma cópia de cada track com uid novo). Nada de player.queue.add direto com as 50 faixas:
+//   elas entrariam com uid null, as keys do React colidiriam e o arraste quebraria.
 export async function adicionar(player, track) {
   // Cópia, e não o objeto original: os resultados da busca ficam guardados no socket e
   // a mesma track pode ser adicionada duas vezes. Escrevendo o uid direto nela, as duas

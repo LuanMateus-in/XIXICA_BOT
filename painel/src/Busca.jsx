@@ -54,7 +54,7 @@ export default function Busca({ pedir, naCall }) {
             value={texto}
             onChange={(evento) => setTexto(evento.target.value)}
             placeholder={
-              naCall ? 'Buscar música ou colar link do YouTube' : 'Chame o bot na call com /tocar para buscar'
+              naCall ? 'Buscar música ou colar link do YouTube' : 'Chame o bot na call com /painel para buscar'
             }
             aria-label="Buscar música"
             maxLength={200}
