@@ -64,8 +64,11 @@ export async function mover(player, de, para) {
   validarPosicao(player, de);
   validarPosicao(player, para);
 
+  // pega a música antes de mexer na fila (não depende do retorno do splice da lib,
+  // que devolve a música sozinha quando remove 1 e um array quando remove várias)
+  const track = player.queue.tracks[de];
   // 1ª chamada: tira a música da posição antiga
-  const track = await player.queue.splice(de, 1);
+  await player.queue.splice(de, 1);
   // 2ª chamada: insere na posição nova, sem remover nada (amount = 0)
   await player.queue.splice(para, 0, track);
 

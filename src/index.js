@@ -3,8 +3,7 @@ import { LavalinkManager } from 'lavalink-client';
 import { ErroMusica, pular, listarFila, remover } from './musica.js';
 
 // quanto tempo o bot espera na call depois que a fila acaba
-// TODO: valor de TESTE (10s). Voltar para 2 * 60 * 1000 (2 minutos) depois de testar
-const TEMPO_PARA_SAIR = 10 * 1000;
+const TEMPO_PARA_SAIR = 2 * 60 * 1000; // 2 minutos
 
 // GuildVoiceStates: necessário para saber em qual canal de voz o usuário está
 const client = new Client({
