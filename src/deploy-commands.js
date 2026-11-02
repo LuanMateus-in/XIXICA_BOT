@@ -41,6 +41,30 @@ const commands = [
         .setMinValue(1),
     ),
   new SlashCommandBuilder()
+    .setName('pausar')
+    .setDescription('Pausa a música atual'),
+  new SlashCommandBuilder()
+    .setName('continuar')
+    .setDescription('Continua a música pausada'),
+  new SlashCommandBuilder()
+    .setName('embaralhar')
+    .setDescription('Embaralha as próximas músicas da fila'),
+  new SlashCommandBuilder()
+    .setName('repetir')
+    .setDescription('Repete a fila ou a música atual')
+    .addStringOption((opcao) =>
+      opcao
+        .setName('modo')
+        .setDescription('O que repetir')
+        .setRequired(true)
+        // os valores são os modos do musica.js (MODOS_REPETIR)
+        .addChoices(
+          { name: 'A fila inteira', value: 'queue' },
+          { name: 'Só a música atual', value: 'track' },
+          { name: 'Nada (desligar)', value: 'off' },
+        ),
+    ),
+  new SlashCommandBuilder()
     .setName('sair')
     .setDescription('Sai do canal de voz'),
 ].map((cmd) => cmd.toJSON()); // converte cada builder no formato que a API espera

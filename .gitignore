@@ -6,3 +6,4 @@ lavalink/application.yml
 .lavalink-backup/
 logs/
 scripts/xixica-avatar*.ico
+dados/

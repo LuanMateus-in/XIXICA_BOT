@@ -47,6 +47,44 @@ export function IconePular(props) {
   );
 }
 
+export function IconePausar(props) {
+  return (
+    <Icone {...props}>
+      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" />
+      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
+    </Icone>
+  );
+}
+
+export function IconeTocar(props) {
+  return (
+    <Icone {...props}>
+      <path d="M7 4.5v15l12-7.5z" fill="currentColor" />
+    </Icone>
+  );
+}
+
+export function IconeEmbaralhar(props) {
+  return (
+    <Icone {...props}>
+      <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+    </Icone>
+  );
+}
+
+// repetir: duas setas em círculo; com uma=true, um "1" no meio (repetir só a música atual)
+export function IconeRepetir({ uma = false, ...props }) {
+  return (
+    <Icone {...props}>
+      <path d="m17 2 4 4-4 4" />
+      <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+      <path d="m7 22-4-4 4-4" />
+      <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+      {uma && <path d="M11 10h1v4" />}
+    </Icone>
+  );
+}
+
 export function IconeRemover(props) {
   return (
     <Icone {...props}>

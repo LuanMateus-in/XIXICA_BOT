@@ -5,8 +5,9 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import {
-  ErroMusica, MAX_POR_PLAYLIST, adicionar, adicionarVarias, buscar, conferirId, listarFila,
-  mensagemDeErro, mover, pular, remover, resumirMusica,
+  ErroMusica, MAX_POR_PLAYLIST, adicionar, adicionarVarias, buscar, conferirId, continuar,
+  embaralhar, listarFila, mensagemDeErro, mover, pausar, posicionar, pular, remover, repetir,
+  resumirMusica,
 } from './musica.js';
 import { COOKIE_SESSAO, lerCookie, registrarRotasDeLogin } from './auth.js';
 import { validarSessao } from './sessoes.js';
@@ -48,7 +49,7 @@ export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
   // painel não funciona) e "bot na call esperando os 10 minutos" (a busca funciona).
   function montarEstado(guildId) {
     const player = lavalink.getPlayer(guildId);
-    if (!player) return { naCall: false, atual: null, proximas: [] };
+    if (!player) return { naCall: false, atual: null, proximas: [], pausado: false, posicao: 0, repetir: 'off' };
     return { naCall: true, ...listarFila(player) };
   }
 
@@ -274,6 +275,44 @@ export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
       await mover(pegarPlayer(), dados.de, dados.para, dados.uid);
       // mover não gera evento na lib: avisa todo mundo na mão
       // (quem arrastou já mostrou a ordem nova antes, e este 'fila' só confirma)
+      notificar(socket.data.guildId);
+    });
+
+    // Daqui pra baixo, nenhuma ação gera evento que o bot escute: todas avisam na mão.
+    // (O estado leva a posição da música, então todo mundo acerta a barra junto.)
+
+    // dados: { uid } -> uid da música atual que a pessoa está vendo
+    // Pausar e continuar são ações separadas (e não um "alternar"): se dois amigos clicam
+    // juntos em "pausar", a música fica pausada, em vez de pausar e despausar.
+    acao('pausar', async (dados) => {
+      if (typeof dados?.uid !== 'string') throw new ErroMusica('Pedido inválido');
+      await pausar(pegarPlayer(), dados.uid);
+      notificar(socket.data.guildId);
+    });
+
+    acao('continuar', async (dados) => {
+      if (typeof dados?.uid !== 'string') throw new ErroMusica('Pedido inválido');
+      await continuar(pegarPlayer(), dados.uid);
+      notificar(socket.data.guildId);
+    });
+
+    // dados: { uid, posicao } -> uid da música atual e o ponto (em ms) pra onde ir
+    acao('posicionar', async (dados) => {
+      if (typeof dados?.uid !== 'string' || !Number.isFinite(dados.posicao)) {
+        throw new ErroMusica('Pedido inválido');
+      }
+      await posicionar(pegarPlayer(), dados.posicao, dados.uid);
+      notificar(socket.data.guildId);
+    });
+
+    acao('embaralhar', async () => {
+      await embaralhar(pegarPlayer());
+      notificar(socket.data.guildId);
+    });
+
+    // dados: { modo } -> 'off', 'queue' ou 'track'
+    acao('repetir', async (dados) => {
+      await repetir(pegarPlayer(), dados?.modo);
       notificar(socket.data.guildId);
     });
   });

@@ -1,21 +1,27 @@
 /* Base do painel: cores, fonte e um "reset" leve. Os componentes ficam no App.css. */
 
 :root {
-  /* paleta neutra + uma única cor de destaque */
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --text: #18181b;
-  --muted: #71717a;
-  --border: #e4e4e7;
-  --hover: #f4f4f5;
-  --accent: #7c3aed;
-  --danger: #dc2626;
-  --danger-bg: #fef2f2;
-  --ok: #15803d;
-  --ok-bg: #f0fdf4;
+  /* A paleta vem da foto da XIXICA (a abelha de chapéu): uma ilustração antiga em papel
+     creme, com tinta marrom-escura e o mel como única cor de destaque. */
+  --bg: #f3ebda;          /* papel */
+  --bg-luz: #faf5ea;      /* o papel mais claro no alto da página (ver o body) */
+  --surface: #fbf7ee;
+  --text: #2a2017;        /* tinta marrom, quase preta */
+  --muted: #7d6b54;
+  --border: #e3d6bc;
+  --hover: #efe5d0;
+  --accent: #9a5c0c;      /* mel escuro: contraste bom sobre o papel */
+  --sobre-destaque: #fbf7ee; /* texto/ícone em cima do mel */
+  --danger: #a3392b;      /* tijolo */
+  --danger-bg: #f6e1d9;
+  --ok: #4d6b2f;          /* verde-oliva */
+  --ok-bg: #e8ecd5;
+  --sombra: rgba(70, 45, 15, 0.14);
 
-  --radius: 10px;
+  --radius: 12px;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* serifada de livro antigo (todas vêm com o sistema): títulos e nomes das músicas */
+  --serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
   --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
 
   color-scheme: light dark;
@@ -26,20 +32,23 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* modo escuro automático, segue o sistema */
+/* modo escuro automático, segue o sistema: o mesmo papel, à noite (mel claro no marrom) */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f0f11;
-    --surface: #18181b;
-    --text: #fafafa;
-    --muted: #a1a1aa;
-    --border: #27272a;
-    --hover: #222226;
-    --accent: #a78bfa;
-    --danger: #f87171;
-    --danger-bg: rgba(248, 113, 113, 0.1);
-    --ok: #4ade80;
-    --ok-bg: rgba(74, 222, 128, 0.1);
+    --bg: #17120d;
+    --bg-luz: #221a12;
+    --surface: #211a13;
+    --text: #f0e6d2;
+    --muted: #a8967b;
+    --border: #382c20;
+    --hover: #2b2219;
+    --accent: #e2a24a;
+    --sobre-destaque: #1f160c;
+    --danger: #e48a72;
+    --danger-bg: rgba(228, 138, 114, 0.12);
+    --ok: #a9c27a;
+    --ok-bg: rgba(169, 194, 122, 0.12);
+    --sombra: rgba(0, 0, 0, 0.45);
   }
 }
 
@@ -49,8 +58,10 @@
   box-sizing: border-box;
 }
 
+/* o papel um pouco mais claro no alto, como uma folha iluminada de cima */
 body {
   margin: 0;
+  background: radial-gradient(120% 70% at 50% 0%, var(--bg-luz), var(--bg) 70%) fixed;
 }
 
 #root {

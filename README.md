@@ -6,9 +6,11 @@ Bot de música para Discord com um **painel web** onde todo mundo da call contro
 - Painel no navegador (inclusive no celular):
   - busca com escolha do resultado;
   - fila que dá pra **arrastar** pra reordenar;
-  - pular e remover músicas;
+  - pausar, pular e remover músicas;
+  - barra de progresso que dá pra arrastar pra adiantar ou voltar a música;
+  - embaralhar e repetir (a fila inteira ou só a música atual);
   - importar playlists inteiras.
-- Login com Discord no painel: só quem está na call do bot consegue mexer, e cada música mostra quem pediu
+- Login com Discord no painel: só quem está na call do bot consegue mexer, e cada música mostra quem pediu. O login vale por uma semana, mesmo que o bot reinicie
 - Tudo atualiza ao vivo pra todo mundo
 - Sai sozinho da call quando a fila acaba
 
@@ -144,14 +146,23 @@ O `npm run iniciar` liga o túnel junto, e o link que o bot manda no chat passa 
 | `/tocar <busca ou link>` | Entra na sua call e toca. Com link de playlist, adiciona a playlist inteira (até 100 músicas) |
 | `/fila` | Mostra a música atual e as próximas |
 | `/pular` | Pula a música atual |
+| `/pausar` e `/continuar` | Pausa e volta a tocar a música atual |
+| `/embaralhar` | Embaralha as próximas músicas |
+| `/repetir <modo>` | Repete a fila inteira, só a música atual, ou desliga o repetir |
 | `/remover <posição>` | Tira uma música da fila |
 | `/sair` | Sai da call |
 
 No **painel**, quem estiver na call entra com o Discord e consegue:
 - buscar e escolher o resultado;
 - colar links de vídeo ou de playlist;
+- pausar, pular, embaralhar e repetir (os botões embaixo da música atual);
+- arrastar a barra de progresso pra ir pra outro ponto da música;
 - arrastar a fila pela alça ⠿ pra mudar a ordem;
-- remover músicas e pular a atual.
+- remover músicas.
+
+O botão de repetir passa por três modos a cada clique: **desligado → a fila inteira → só esta música** (aceso quando ligado; com um "1" no ícone quando é só a música).
+
+> Depois de atualizar o projeto, rode `npm run deploy` de novo pros comandos novos aparecerem no Discord.
 
 ## Problemas comuns
 
@@ -188,7 +199,7 @@ src/
   musica.js           a lógica da fila (buscar, adicionar, pular, remover, mover)
   web.js              o servidor do painel (Express + Socket.IO)
   auth.js             o login com Discord (OAuth2)
-  sessoes.js          as sessões de login
+  sessoes.js          as sessões de login (salvas em dados/, valem 1 semana)
   deploy-commands.js  registra os comandos no Discord
 painel/               o painel web (React + Vite)
 scripts/
@@ -198,6 +209,7 @@ scripts/
   xixica.ico          o ícone padrão (o atalho usa a foto do bot, quando tem)
   parar.js            desliga quando ficou rodando sem janela (Windows)
 lavalink/             Lavalink.jar + application.yml (você coloca; ficam fora do git)
+dados/                criada sozinha: os logins do painel (fora do git; apagar = deslogar todo mundo)
 ```
 
 ---

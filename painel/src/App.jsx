@@ -6,6 +6,10 @@ import Fila from './Fila.jsx';
 import { IconeMusica } from './Icones.jsx';
 import './App.css';
 
+// O estado que o bot manda, mais a hora em que chegou: a barra de progresso anda a partir dela
+// (o bot só manda a posição quando algo muda, não a cada segundo)
+const comHorario = (estado) => ({ ...estado, recebidoEm: Date.now() });
+
 export default function App() {
   const [fila, setFila] = useState(null);       // null = ainda não recebi nada
   const [conectado, setConectado] = useState(false);
@@ -58,6 +62,14 @@ export default function App() {
   // (o servidor confere, pra não mexer na música errada se a fila mudou)
   const aoRemover = (posicao, uid) => pedir('remover', { posicao, uid });
   const aoPular = (uid) => pedir('pular', { uid });
+  const aoPausar = (uid) => pedir('pausar', { uid });
+  const aoContinuar = (uid) => pedir('continuar', { uid });
+  // posicao em ms; devolve a Promise do pedir (a barra volta pro lugar se for recusado)
+  const aoPosicionar = (uid, posicao) => pedir('posicionar', { uid, posicao });
+  const aoRepetir = (modo) => pedir('repetir', { modo });
+  async function aoEmbaralhar() {
+    if (await pedir('embaralhar')) mostrarSucesso('Fila embaralhada');
+  }
 
   // Arrastar com atualização otimista: a ordem nova aparece NA HORA pra quem arrastou,
   // sem esperar o servidor (senão o item "pula de volta" por um instante antes de ir pro lugar).
@@ -74,7 +86,7 @@ export default function App() {
       // meio-tempo (ex.: outra música começou), apagaria a verdade com dados velhos.
       // A fonte da verdade é o servidor: a ação 'estado' devolve a fila atual só pra quem pediu.
       const atual = await pedir('estado');
-      if (atual) setFila(atual.estado);
+      if (atual) setFila(comHorario(atual.estado));
       // se até isso falhar, o próximo 'fila' do servidor corrige a tela
     }
   }
@@ -108,7 +120,7 @@ export default function App() {
       if (erro.data?.motivo === 'call') setForaDaCall(erro.message);
     }
     function aoReceberFila(estado) {
-      setFila(estado);
+      setFila(comHorario(estado));
     }
     // acontecimento do bot pra todo mundo (o 'fila' é estado; o 'aviso' só aparece e some)
     function aoReceberAviso(texto) {
@@ -221,11 +233,10 @@ export default function App() {
   } else {
     conteudo = (
       <Fila
-        atual={fila.atual}
-        proximas={fila.proximas}
-        aoRemover={aoRemover}
-        aoPular={aoPular}
-        aoMover={aoMover}
+        estado={fila}
+        acoes={{
+          aoRemover, aoPular, aoMover, aoPausar, aoContinuar, aoPosicionar, aoEmbaralhar, aoRepetir,
+        }}
       />
     );
   }
@@ -233,7 +244,19 @@ export default function App() {
   return (
     <main className="painel">
       <header className="topo">
-        <h1>XIXICA</h1>
+        <div className="marca">
+          {/* a foto do bot no Discord. Se não carregar (ex.: o bot ainda está ligando), some
+              em vez de mostrar o ícone de imagem quebrada */}
+          <img
+            className="avatar"
+            src="/icone.png"
+            alt=""
+            onError={(evento) => {
+              evento.currentTarget.hidden = true;
+            }}
+          />
+          <h1>XIXICA</h1>
+        </div>
         {usuario && (
           <div className="conta">
             <span>{usuario.nome}</span>

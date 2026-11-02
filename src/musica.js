@@ -176,12 +176,82 @@ export async function pular(player, uidEsperado) {
   return resumirMusica(atual);
 }
 
-// Devolve { atual, proximas } com dados simples. atual é null se nada estiver tocando.
+// Pausa a música atual. Pausar o que já está pausado não é erro: dois amigos clicando
+// juntos querem a mesma coisa.
+// uidEsperado (opcional): uid da música atual que quem pediu está vendo.
+export async function pausar(player, uidEsperado) {
+  const atual = player.queue.current;
+  if (!atual) throw new ErroMusica('Não tem nada tocando');
+  conferirUid(atual, uidEsperado);
+  if (player.paused) return resumirMusica(atual);
+
+  // A lib congela a posição no último aviso do Lavalink (vem a cada 5s), que pode estar
+  // até 5s atrás: a barra do painel "voltaria" ao pausar. Guarda a posição calculada antes.
+  const posicao = player.position;
+  await player.pause();
+  player.lastPosition = posicao;
+  return resumirMusica(atual);
+}
+
+// Volta a tocar a música pausada (continuar o que já está tocando também não é erro).
+export async function continuar(player, uidEsperado) {
+  const atual = player.queue.current;
+  if (!atual) throw new ErroMusica('Não tem nada tocando');
+  conferirUid(atual, uidEsperado);
+  if (player.paused) await player.resume();
+  return resumirMusica(atual);
+}
+
+// Vai para um ponto da música atual (posicao em milissegundos, a partir do começo).
+export async function posicionar(player, posicao, uidEsperado) {
+  const atual = player.queue.current;
+  if (!atual) throw new ErroMusica('Não tem nada tocando');
+  conferirUid(atual, uidEsperado);
+  if (atual.info.isStream || !atual.info.isSeekable) {
+    throw new ErroMusica('Essa música não dá pra adiantar');
+  }
+  if (!Number.isFinite(posicao)) throw new ErroMusica('Posição inválida');
+  // 1s antes do fim, no máximo: posicionar no fim exato faz o Lavalink recusar
+  const limite = Math.max(0, atual.info.duration - 1000);
+  await player.seek(Math.min(Math.max(0, Math.round(posicao)), limite));
+}
+
+// Embaralha as próximas (a atual continua tocando). Devolve quantas foram embaralhadas.
+export async function embaralhar(player) {
+  if (player.queue.tracks.length < 2) {
+    throw new ErroMusica('Precisa de pelo menos 2 músicas na fila pra embaralhar');
+  }
+  await player.queue.shuffle();
+  return player.queue.tracks.length;
+}
+
+// Modos de repetir (os nomes são os da lib):
+//   'off'   -> não repete: a fila acaba e o bot sai da call depois de um tempo;
+//   'queue' -> repete a fila: cada música que termina volta pro fim da fila;
+//   'track' -> repete a música atual sem parar (o Pular ainda passa pra próxima).
+export const MODOS_REPETIR = ['off', 'queue', 'track'];
+
+export async function repetir(player, modo) {
+  if (!MODOS_REPETIR.includes(modo)) throw new ErroMusica('Modo de repetir inválido');
+  await player.setRepeatMode(modo);
+}
+
+// Devolve o estado do player com dados simples:
+//   atual    -> a música tocando (null se nada estiver tocando)
+//   proximas -> a fila
+//   pausado  -> se a música atual está pausada
+//   posicao  -> onde a música atual está, em ms (o painel faz a barra andar sozinho a partir daqui)
+//   repetir  -> 'off', 'queue' ou 'track' (ver MODOS_REPETIR)
 export function listarFila(player) {
   const atual = player.queue.current;
   return {
     atual: atual ? resumirMusica(atual) : null,
     proximas: player.queue.tracks.map(resumirMusica),
+    pausado: Boolean(atual && player.paused),
+    // pausado: a posição fica parada no lastPosition (o player.position da lib continuaria
+    // contando o tempo desde o último aviso do Lavalink, mesmo com a música parada)
+    posicao: atual ? Math.round(player.paused ? player.lastPosition : player.position) : 0,
+    repetir: player.repeatMode,
   };
 }
 

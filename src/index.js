@@ -1,8 +1,8 @@
 import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
 import { LavalinkManager } from 'lavalink-client';
 import {
-  ErroMusica, MAX_FILA, MAX_POR_PLAYLIST, adicionar, adicionarVarias, buscar, listarFila, mensagemDeErro,
-  pular, remover,
+  ErroMusica, MAX_FILA, MAX_POR_PLAYLIST, adicionar, adicionarVarias, buscar, continuar, embaralhar,
+  listarFila, mensagemDeErro, pausar, pular, remover, repetir,
 } from './musica.js';
 import { iniciarServidor } from './web.js';
 
@@ -88,6 +88,13 @@ function exibirDuracao(musica) {
 function encurtar(texto, max) {
   return texto.length > max ? `${texto.slice(0, max - 1)}…` : texto;
 }
+
+// o que o /repetir responde (e o /fila mostra) pra cada modo
+const FRASES_REPETIR = {
+  off: '➡️ Sem repetir',
+  queue: '🔁 Repetindo a fila',
+  track: '🔂 Repetindo a música atual',
+};
 
 // pega o player do servidor ou lança um erro com mensagem pro usuário
 function pegarPlayer(guildId) {
@@ -310,8 +317,33 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await interaction.reply(`⏭️ Pulei: **${pulada.titulo}**`);
     }
 
+    if(interaction.commandName === 'pausar'){
+      const musica = await pausar(pegarPlayer(interaction.guildId));
+      notificar(interaction.guildId);
+      await interaction.reply(`⏸️ Pausei: **${musica.titulo}**`);
+    }
+
+    if(interaction.commandName === 'continuar'){
+      const musica = await continuar(pegarPlayer(interaction.guildId));
+      notificar(interaction.guildId);
+      await interaction.reply(`▶️ Continuando: **${musica.titulo}**`);
+    }
+
+    if(interaction.commandName === 'embaralhar'){
+      const quantas = await embaralhar(pegarPlayer(interaction.guildId));
+      notificar(interaction.guildId);
+      await interaction.reply(`🔀 Embaralhei as ${quantas} músicas da fila`);
+    }
+
+    if(interaction.commandName === 'repetir'){
+      const modo = interaction.options.getString('modo');
+      await repetir(pegarPlayer(interaction.guildId), modo);
+      notificar(interaction.guildId);
+      await interaction.reply(FRASES_REPETIR[modo]);
+    }
+
     if(interaction.commandName === 'fila'){
-      const { atual, proximas } = listarFila(pegarPlayer(interaction.guildId));
+      const { atual, proximas, pausado, repetir: modoRepetir } = listarFila(pegarPlayer(interaction.guildId));
       if(!atual && proximas.length === 0){
         await interaction.reply('A fila está vazia');
         return;
@@ -319,8 +351,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
       const linhas = [];
       if(atual){
-        linhas.push(`🎵 **Tocando agora:** ${encurtar(atual.titulo, 80)} - ${encurtar(atual.autor, 30)} \`${exibirDuracao(atual)}\``);
+        linhas.push(`${pausado ? '⏸️ **Pausada:**' : '🎵 **Tocando agora:**'} ${encurtar(atual.titulo, 80)} - ${encurtar(atual.autor, 30)} \`${exibirDuracao(atual)}\``);
       }
+      if(modoRepetir !== 'off') linhas.push(FRASES_REPETIR[modoRepetir]);
       if(proximas.length > 0){
         linhas.push('', '**Próximas:**');
         // Limite de 2000 caracteres do Discord: no máximo 10 linhas, e cada parte da linha
