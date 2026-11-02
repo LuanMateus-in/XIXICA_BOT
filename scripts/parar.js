@@ -5,10 +5,20 @@
 //
 // Acha quem está usando as portas do XIXICA (3000 = bot/painel, 2333 = Lavalink, 4040 = ngrok) e encerra,
 // mas SÓ se for node, java ou ngrok: outro programa usando a mesma porta não é derrubado.
+// (Windows: usa o netstat e o tasklist do Windows. Em Linux/Mac, use Ctrl+C na janela do XIXICA.)
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
+// as portas podem ter sido trocadas no .env
+const ENV = fileURLToPath(new URL('../.env', import.meta.url));
+if (existsSync(ENV)) process.loadEnvFile(ENV);
 // 4040: o painel de inspeção local que o ngrok abre (é por ele que dá pra achar o túnel)
-const PORTAS = { [Number(process.env.PORT ?? 3000)]: 'bot', 2333: 'Lavalink', 4040: 'túnel do ngrok' };
+const PORTAS = {
+  [Number(process.env.PORT ?? 3000)]: 'bot',
+  [Number(process.env.LAVALINK_PORT ?? 2333)]: 'Lavalink',
+  4040: 'túnel do ngrok',
+};
 // node scripts/parar.js --simular -> só mostra o que seria encerrado, sem encerrar nada
 const SIMULAR = process.argv.includes('--simular');
 

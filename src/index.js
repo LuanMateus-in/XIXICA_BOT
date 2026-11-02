@@ -22,15 +22,18 @@ const client = new Client({
 client.lavalink = new LavalinkManager({
   nodes: [
     {
-      id: 'local',
-      host: '127.0.0.1',
-      port: 2333,
+      id: 'principal',
+      // Por padrão, o Lavalink roda no mesmo PC (é o que o npm run iniciar liga).
+      // LAVALINK_HOST/LAVALINK_PORT no .env: pra usar um Lavalink em outra máquina.
+      host: process.env.LAVALINK_HOST ?? '127.0.0.1',
+      port: Number(process.env.LAVALINK_PORT ?? 2333),
       authorization: process.env.LAVALINK_PASSWORD,
     },
   ],
   // quando a lib precisa pedir algo ao Discord (ex: "entrar no canal"), usa a conexão do bot
   sendToShard: (guildId, payload) => client.guilds.cache.get(guildId)?.shard?.send(payload),
-  client: { id: process.env.CLIENT_ID, username: 'BotMusica' },
+  // provisório: o nome de verdade do bot é passado no lavalink.init, quando ele fica online
+  client: { id: process.env.CLIENT_ID, username: 'XIXICA' },
   autoSkip: true, // quando uma música acaba, toca a próxima da fila sozinho
 });
 

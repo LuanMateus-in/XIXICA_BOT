@@ -1,7 +1,7 @@
 import { REST, Routes, SlashCommandBuilder } from 'discord.js';
 
-// 0. Conferir se as variáveis do .env existem
-const variaveis = ['DISCORD_TOKEN', 'CLIENT_ID', 'GUILD_ID'];
+// 0. Conferir se as variáveis do .env existem (GUILD_ID é opcional, ver o passo 3)
+const variaveis = ['DISCORD_TOKEN', 'CLIENT_ID'];
 const faltando = variaveis.filter((nome) => !process.env[nome]);
 
 if (faltando.length > 0) {
@@ -48,14 +48,23 @@ const commands = [
 // 2. Cliente REST com o token do bot
 const rest = new REST().setToken(process.env.DISCORD_TOKEN);
 
-// 3. Enviar pro Discord
+// 3. Enviar pro Discord. Dois jeitos:
+//   - com GUILD_ID no .env: os comandos valem só naquele servidor (bom pra testar);
+//   - sem GUILD_ID: valem em TODOS os servidores em que o bot estiver.
+// Quem trocar de um pro outro fica com os comandos duplicados no servidor de teste:
+// o comando global e o do servidor. Pra limpar: npm run deploy -- --limpar
+// (apaga os comandos do modo atual: os do GUILD_ID, se tiver, ou os globais).
+const rota = process.env.GUILD_ID
+  ? Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID)
+  : Routes.applicationCommands(process.env.CLIENT_ID);
+const limpar = process.argv.includes('--limpar');
+const onde = process.env.GUILD_ID ? `no servidor ${process.env.GUILD_ID}` : 'em todos os servidores (global)';
 try {
-  console.log('Registrando comandos...');
-  await rest.put(
-    Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID),
-    { body: commands },
-  );
-  console.log('Comandos registrados!');
+  console.log(`${limpar ? 'Apagando' : 'Registrando'} comandos ${onde}...`);
+  // registrar = mandar a lista inteira; apagar = mandar uma lista vazia
+  await rest.put(rota, { body: limpar ? [] : commands });
+  console.log(limpar ? 'Comandos apagados!' : 'Comandos registrados!');
 } catch (erro) {
   console.error(erro);
+  process.exitCode = 1;
 }

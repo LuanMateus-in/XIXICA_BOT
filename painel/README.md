@@ -1,16 +1,13 @@
-# React + Vite
+# Painel do XIXICA
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+O painel web do bot (React + Vite). A instalação e o uso estão no [README principal](../README.md).
 
-Currently, two official plugins are available:
+Para mexer no painel com recarga automática:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```
+npm run dev
+```
 
-## React Compiler
+Abre em `http://localhost:5173` e conversa com o bot em `localhost:3000` (o proxy está no `vite.config.js`). O bot precisa estar rodando.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Quando terminar, o `npm run iniciar` (na raiz do projeto) refaz o build sozinho, ou rode `npm run build` aqui.

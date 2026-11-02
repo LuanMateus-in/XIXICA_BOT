@@ -1,19 +1,23 @@
 {
-  "name": "xixica.v1",
-  "type": "module",
+  "name": "xixica",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Bot de música para Discord com painel web: busca, fila arrastável, playlists e login com Discord",
+  "author": "Luan Mateus",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "iniciar": "node scripts/iniciar.js",
     "parar": "node scripts/parar.js",
     "start": "node --env-file=.env src/index.js",
     "deploy": "node --env-file=.env src/deploy-commands.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "npm --prefix painel run build",
+    "postinstall": "npm --prefix painel install"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "discord.js": "^14.28.0",
     "express": "^5.3.0",

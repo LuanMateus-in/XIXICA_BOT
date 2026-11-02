@@ -1,0 +1,71 @@
+# Configuração do Lavalink (o programa que toca o áudio) para o XIXICA.
+# Copie este arquivo com o nome application.yml (nesta mesma pasta, junto do Lavalink.jar)
+# e troque a senha. O application.yml tem segredos e NÃO vai pro git.
+
+server:
+  port: 2333            # porta onde o Lavalink escuta (o bot conecta aqui)
+  address: 127.0.0.1    # só aceita conexões do seu próprio PC
+
+lavalink:
+  plugins:
+    # Plugin de YouTube. Para atualizar, troque a versão pela última em:
+    # https://github.com/lavalink-devs/youtube-source/releases
+    # Versão "snapshot" (commit de 17/09/2026): tem a correção do client TV
+    # ("The page needs to be reloaded") que ainda não saiu na 1.18.2.
+    # Quando sair uma versão nova (1.18.3+), volte pro formato "1.18.x" com snapshot: false
+    - dependency: "dev.lavalink.youtube:youtube-plugin:2be8e542d3f6f178e048dca565892684c2e40177"
+      snapshot: true
+
+  server:
+    password: "TROQUE_POR_UMA_SENHA"   # igual ao LAVALINK_PASSWORD do .env
+    sources:
+      youtube: false      # fonte antiga e descontinuada; o plugin acima substitui
+      soundcloud: true    # alternativa para testes se o YouTube falhar
+      bandcamp: true
+      twitch: false
+      vimeo: false
+      http: true          # permite tocar links diretos de arquivos de áudio
+      local: false
+    bufferDurationMs: 400
+    frameBufferDurationMs: 5000
+    playerUpdateInterval: 5   # a cada 5s o Lavalink informa a posição da música (útil pro painel)
+
+# Configuração do plugin de YouTube
+plugins:
+  youtube:
+    enabled: true
+    allowSearch: true             # permite buscas com "ytsearch:" e "ytmsearch:"
+    allowDirectVideoIds: true
+    allowDirectPlaylistIds: true
+    # Servidor que "desembaralha" os links de áudio do YouTube (o plugin não consegue mais sozinho).
+    # Instância pública do autor do yt-cipher: https://github.com/kikkia/yt-cipher
+    remoteCipher:
+      url: "https://cipher.kikkia.dev/"
+      userAgent: "xixica-bot"   # um nome qualquer que identifique o seu bot
+    # Clientes que o plugin tenta, nesta ordem, até um funcionar
+    # TV toca usando o login (OAuth) abaixo; os outros ficam como reserva
+    clients:
+      - MUSIC
+      - TV
+      - ANDROID_VR
+      - TVHTML5_SIMPLY
+      - ANDROID_MUSIC
+      - WEB
+      - WEBEMBEDDED
+    # Login no YouTube: hoje o YouTube exige login pra tocar a maioria das músicas.
+    # Na primeira vez, o Lavalink mostra no terminal um link (google.com/device) e um código.
+    # ATENÇÃO: use uma conta Google SECUNDÁRIA, criada só pra isso. O YouTube pode
+    # bloquear a conta usada por bots; não arrisque a sua conta principal.
+    oauth:
+      enabled: true
+      # Depois do primeiro login, o Lavalink mostra um refresh token no terminal.
+      # Cole ele aqui (e tire o #) pra não precisar logar de novo toda vez.
+      # O refresh token dá acesso à conta: não compartilhe.
+      # refreshToken: "cole_aqui_o_refresh_token"
+
+logging:
+  level:
+    root: INFO
+    lavalink: INFO
+    # mostra no terminal o código de login e o refresh token
+    dev.lavalink.youtube.http.YoutubeOauth2Handler: INFO

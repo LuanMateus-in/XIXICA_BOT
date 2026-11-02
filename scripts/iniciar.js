@@ -13,12 +13,20 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
-// lê o .env (PORT e PAINEL_URL); o bot lê o mesmo arquivo sozinho
+// lê o .env (portas, endereços); o bot lê o mesmo arquivo sozinho
+if (!existsSync(RAIZ + '.env')) {
+  console.error('\x1b[31m[erro]\x1b[0m Falta o arquivo .env na pasta do projeto.');
+  console.error('       Copie o .env.example com o nome .env e preencha os valores (veja o README).');
+  process.exit(1);
+}
 process.loadEnvFile(RAIZ + '.env');
 const PASTA_LAVALINK = RAIZ + 'lavalink';
 const PASTA_PAINEL = RAIZ + 'painel';
 const PASTA_LOGS = RAIZ + 'logs';
-const PORTA_LAVALINK = 2333;
+const HOST_LAVALINK = process.env.LAVALINK_HOST ?? '127.0.0.1';
+const PORTA_LAVALINK = Number(process.env.LAVALINK_PORT ?? 2333);
+// o Lavalink roda neste PC (e este script liga ele) ou em outra máquina (já ligado por lá)?
+const LAVALINK_LOCAL = ['127.0.0.1', 'localhost'].includes(HOST_LAVALINK);
 const PORTA_PAINEL = Number(process.env.PORT ?? 3000);
 const PAINEL_URL = process.env.PAINEL_URL ?? `http://localhost:${PORTA_PAINEL}`;
 const ESPERA_PARA_RELIGAR = 5000;
@@ -116,6 +124,10 @@ function linhaImportanteDoLavalink(linha) {
 }
 
 async function ligarLavalink() {
+  if (!LAVALINK_LOCAL) {
+    dizer('lavalink', `Usando o Lavalink de ${HOST_LAVALINK}:${PORTA_LAVALINK} (ele precisa já estar ligado por lá).`);
+    return;
+  }
   if (await portaEmUso(PORTA_LAVALINK)) {
     dizer('lavalink', `Já tem um Lavalink rodando na porta ${PORTA_LAVALINK}: vou usar ele.`);
     return;
@@ -191,6 +203,32 @@ async function desligar() {
 for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sinal, desligar);
 
 // ---------- 1. começar ----------
+// Confere a instalação antes de ligar qualquer coisa, e diz o que fazer em vez de quebrar
+// com um erro técnico lá na frente. Devolve a lista de problemas (vazia = tudo certo).
+function conferirInstalacao() {
+  const problemas = [];
+  const faltando = ['DISCORD_TOKEN', 'CLIENT_ID', 'LAVALINK_PASSWORD'].filter((nome) => !process.env[nome]);
+  if (faltando.length) problemas.push(`Faltam no .env: ${faltando.join(', ')}`);
+  if (!existsSync(`${PASTA_PAINEL}/node_modules`)) {
+    problemas.push('Faltam as dependências. Rode "npm install" na pasta do projeto.');
+  }
+  if (LAVALINK_LOCAL && !existsSync(`${PASTA_LAVALINK}/Lavalink.jar`)) {
+    problemas.push('Falta o lavalink/Lavalink.jar (download no README, passo do Lavalink).');
+  }
+  if (LAVALINK_LOCAL && !existsSync(`${PASTA_LAVALINK}/application.yml`)) {
+    problemas.push('Falta o lavalink/application.yml. Copie o lavalink/application.example.yml com esse nome e preencha.');
+  }
+  return problemas;
+}
+const problemas = conferirInstalacao();
+if (problemas.length) {
+  for (const problema of problemas) dizer('erro', problema);
+  process.exit(1);
+}
+// não impede de ligar: só o login do painel fica desligado
+if (!process.env.DISCORD_CLIENT_SECRET) {
+  dizer('erro', 'Sem DISCORD_CLIENT_SECRET no .env: o bot liga, mas ninguém consegue entrar no painel.');
+}
 if (await portaEmUso(PORTA_PAINEL)) {
   dizer('erro', `O XIXICA já parece estar rodando (a porta ${PORTA_PAINEL} está em uso).`);
   dizer('erro', 'Feche a outra janela do XIXICA antes de abrir esta.');
