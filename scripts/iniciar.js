@@ -6,6 +6,8 @@
 //   5. liga o túnel do ngrok (o endereço público do painel), se o PAINEL_URL for https.
 // Tudo numa janela só. Pra desligar: feche a janela ou aperte Ctrl+C.
 // Se o Lavalink, o bot ou o túnel caírem sozinhos, eles são religados.
+// Com --bandeja (usado pelo ícone perto do relógio, scripts/bandeja.ps1) roda sem janela:
+// quem desliga é a bandeja, mandando "desligar" pela entrada padrão.
 import { spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { connect } from 'node:net';
@@ -30,15 +32,18 @@ const LAVALINK_LOCAL = ['127.0.0.1', 'localhost'].includes(HOST_LAVALINK);
 const PORTA_PAINEL = Number(process.env.PORT ?? 3000);
 const PAINEL_URL = process.env.PAINEL_URL ?? `http://localhost:${PORTA_PAINEL}`;
 const ESPERA_PARA_RELIGAR = 5000;
+const MODO_BANDEJA = process.argv.includes('--bandeja');
 
 const processos = new Map(); // nome -> processo filho
 let encerrando = false;
+let logGeral = null; // logs/xixica.log: o mesmo que aparece na janela (a bandeja abre ele em "Ver logs")
 
 // ---------- mensagens na janela ----------
 const cores = { bot: '\x1b[36m', lavalink: '\x1b[35m', ngrok: '\x1b[34m', xixica: '\x1b[32m', erro: '\x1b[31m', fim: '\x1b[0m' };
 function dizer(origem, texto) {
   const cor = cores[origem] ?? '';
   console.log(`${cor}[${origem}]${cores.fim} ${texto}`);
+  logGeral?.write(`${new Date().toLocaleTimeString('pt-BR')} [${origem}] ${texto}\n`);
 }
 
 // ---------- utilidades ----------
@@ -87,8 +92,9 @@ async function prepararPainel() {
 // ---------- 3 e 4. ligar e vigiar os processos ----------
 // Liga um processo e religa se ele cair sozinho (não durante o desligamento).
 // mostrarLinha(linha) decide o que aparece na janela; logArquivo guarda a saída inteira.
-function ligar(nome, comando, args, { cwd, mostrarLinha = () => true, logArquivo, aoLigar, seNaoExistir }) {
-  const filho = spawn(comando, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+// ipc: abre um canal de mensagens com o processo (o bot usa pra receber o "desligar").
+function ligar(nome, comando, args, { cwd, mostrarLinha = () => true, logArquivo, aoLigar, seNaoExistir, ipc = false }) {
+  const filho = spawn(comando, args, { cwd, stdio: ['ignore', 'pipe', 'pipe', ...(ipc ? ['ipc'] : [])] });
   processos.set(nome, filho);
   // programa não instalado (ex.: ngrok): avisa uma vez e não tenta religar
   filho.on('error', (erro) => {
@@ -112,7 +118,7 @@ function ligar(nome, comando, args, { cwd, mostrarLinha = () => true, logArquivo
     if (encerrando || filho.naoExiste) return;
     dizer('erro', `O ${nome} parou (código ${codigo}). Religando em ${ESPERA_PARA_RELIGAR / 1000}s...`);
     await esperar(ESPERA_PARA_RELIGAR);
-    if (!encerrando) ligar(nome, comando, args, { cwd, mostrarLinha, logArquivo, aoLigar, seNaoExistir });
+    if (!encerrando) ligar(nome, comando, args, { cwd, mostrarLinha, logArquivo, aoLigar, seNaoExistir, ipc });
   });
   return filho;
 }
@@ -150,10 +156,11 @@ function ligarBot() {
   ligar('bot', process.execPath, ['--env-file=.env', 'src/index.js'], {
     cwd: RAIZ,
     logArquivo: `${PASTA_LOGS}/bot.log`,
+    ipc: true,
     aoLigar: (linha) => {
       if (linha.startsWith('Bot online')) {
         dizer('xixica', `Tudo ligado! Painel: ${PAINEL_URL}`);
-        dizer('xixica', 'Pra desligar: feche esta janela ou aperte Ctrl+C.');
+        if (!MODO_BANDEJA) dizer('xixica', 'Pra desligar: feche esta janela ou aperte Ctrl+C.');
       }
     },
   });
@@ -190,17 +197,31 @@ function ligarTunel() {
 let ultimoAvisoDeQueda = 0;
 
 // ---------- desligar ----------
-// Ctrl+C e fechar a janela chegam também no Lavalink e no bot (estão na mesma janela):
-// o bot avisa no chat e sai das calls sozinho. Aqui só esperamos os dois terminarem.
+// Primeiro o bot (ele avisa no chat e sai das calls, e pra isso o Lavalink ainda precisa
+// estar ligado), depois o resto. Com Ctrl+C ou fechando a janela, o aviso chega em todo
+// mundo junto (estão na mesma janela); sem janela (bandeja), só por aqui.
 async function desligar() {
   if (encerrando) return;
   encerrando = true;
   dizer('xixica', 'Desligando...');
-  for (let i = 0; i < 40 && processos.size > 0; i++) await esperar(100);
-  for (const filho of processos.values()) filho.kill(); // quem não saiu em 4s sai na marra
+  const bot = processos.get('bot');
+  if (bot?.connected) bot.send('desligar');
+  // o bot desiste sozinho depois de 4s se algo travar; damos 5s antes de forçar
+  for (let i = 0; i < 50 && processos.has('bot'); i++) await esperar(100);
+  for (const filho of processos.values()) filho.kill();
+  for (let i = 0; i < 30 && processos.size > 0; i++) await esperar(100);
+  dizer('xixica', 'Desligado.');
+  await new Promise((pronto) => (logGeral ? logGeral.end(pronto) : pronto())); // termina de gravar o log
   process.exit(0);
 }
 for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sinal, desligar);
+// Na bandeja: "desligar" chega pela entrada padrão. Se a bandeja fechar de repente (a
+// entrada acaba), desliga também, pra nada ficar rodando escondido.
+if (MODO_BANDEJA) {
+  const entrada = createInterface({ input: process.stdin });
+  entrada.on('line', (linha) => { if (linha.trim() === 'desligar') desligar(); });
+  entrada.on('close', desligar);
+}
 
 // ---------- 1. começar ----------
 // Confere a instalação antes de ligar qualquer coisa, e diz o que fazer em vez de quebrar
@@ -236,6 +257,7 @@ if (await portaEmUso(PORTA_PAINEL)) {
   process.exit(1);
 }
 mkdirSync(PASTA_LOGS, { recursive: true });
+logGeral = createWriteStream(`${PASTA_LOGS}/xixica.log`, { flags: 'w' });
 await prepararPainel();
 await ligarLavalink();
 dizer('bot', 'Ligando...');

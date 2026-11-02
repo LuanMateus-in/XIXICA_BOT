@@ -12,6 +12,7 @@
   "scripts": {
     "iniciar": "node scripts/iniciar.js",
     "parar": "node scripts/parar.js",
+    "atalho": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/criar-atalho.ps1",
     "start": "node --env-file=.env src/index.js",
     "deploy": "node --env-file=.env src/deploy-commands.js",
     "build": "npm --prefix painel run build",

@@ -210,7 +210,7 @@ export default function App() {
       </div>
     );
   } else if (!fila.atual && fila.proximas.length === 0) {
-    // na call, esperando os 2 minutos antes de sair: dá pra buscar e adicionar
+    // na call, esperando os 10 minutos antes de sair: dá pra buscar e adicionar
     conteudo = (
       <div className="vazio">
         <IconeMusica tamanho={36} />

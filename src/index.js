@@ -7,7 +7,7 @@ import {
 import { iniciarServidor } from './web.js';
 
 // quanto tempo o bot espera na call depois que a fila acaba
-const TEMPO_PARA_SAIR = 2 * 60 * 1000; // 2 minutos
+const TEMPO_PARA_SAIR = 10 * 60 * 1000; // 10 minutos
 
 // endereço do painel (o Express serve ele aqui); vai no "Entrei em #canal"
 const PAINEL_URL = process.env.PAINEL_URL ?? 'http://localhost:3000';
@@ -186,7 +186,7 @@ client.lavalink.on('playerSocketClosed', (player, payload) => {
 // O player.destroy(motivo) aceita um texto nosso como motivo, e ele chega neste evento:
 // cada caminho passa o seu, e aqui se escolhe a frase.
 const SAIDA = {
-  INATIVIDADE: 'Xixica:Inatividade',         // a fila acabou e ninguém pôs nada em 2 minutos
+  INATIVIDADE: 'Xixica:Inatividade',         // a fila acabou e ninguém pôs nada em 10 minutos
   COMANDO: 'Xixica:Sair',                    // /sair
   BUSCA_FALHOU: 'Xixica:BuscaFalhou',        // /tocar entrou na call mas a música não deu certo
   NAO_CONECTOU: 'Xixica:NaoConectou',        // nem chegou a entrar (o "Entrei" não foi dito)
@@ -393,4 +393,9 @@ async function desligar(sinal) {
 }
 for(const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP']){
   process.on(sinal, () => desligar(sinal));
+}
+// Ligado pelo scripts/iniciar.js: ele pede pra desligar por mensagem (sem janela, como na
+// bandeja, não tem Ctrl+C pra chegar aqui).
+if(process.send){
+  process.on('message', (mensagem) => { if(mensagem === 'desligar') desligar('pedido do iniciar'); });
 }

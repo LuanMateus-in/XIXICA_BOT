@@ -33,7 +33,7 @@ Por isso, o jeito mais confiável é rodar **num computador da sua casa** (inter
 | Uma conta Google **secundária** | | o YouTube exige login; não use a sua conta principal |
 | [ngrok](https://ngrok.com) (opcional) | 3.28 ou mais nova | pros amigos abrirem o painel de fora da sua casa |
 
-Os atalhos de ligar e desligar (`XIXICA.bat`, `Parar XIXICA.bat`) são para **Windows**. Em Linux ou Mac, use `npm run iniciar` e desligue com Ctrl+C.
+O ícone na bandeja e os atalhos de ligar e desligar (`XIXICA.bat`, `Parar XIXICA.bat`) são para **Windows**. Em Linux ou Mac, use `npm run iniciar` e desligue com Ctrl+C.
 
 ---
 
@@ -87,12 +87,26 @@ Com `GUILD_ID` no `.env`, os comandos aparecem na hora, só naquele servidor. Se
 
 ### 6. Ligar
 
-- **Windows:** dois cliques no `XIXICA.bat`.
-- **Qualquer sistema:** `npm run iniciar`.
+Dois jeitos, e os dois ligam tudo na ordem certa (Lavalink, bot e túnel):
 
-Ele liga tudo na ordem certa numa janela só e avisa quando estiver pronto ("Tudo ligado!"). Pra desligar, feche a janela ou aperte **Ctrl+C**: o bot avisa no chat e sai das calls.
+**Pelo ícone perto do relógio (Windows, o jeito do dia a dia).** Rode uma vez:
 
-**Na primeira vez**, o Lavalink pede o login do YouTube. Aparece na janela algo como:
+```
+npm run atalho
+```
+
+Isso cria o atalho **XIXICA** na Área de Trabalho e no Menu Iniciar. Abrindo por ele, o XIXICA liga sem janela nenhuma e aparece um ícone roxo perto do relógio (se não aparecer, olhe na setinha **^**):
+- bolinha amarela: ligando ou desligando;
+- bolinha verde: ligado;
+- ícone cinza: desligado.
+
+Clicando no ícone: **Abrir painel**, **Ligar** ou **Desligar**, **Ver logs** e **Fechar**. Quando fica pronto, quando dá erro e quando o YouTube pede login, aparece uma notificação do Windows. As notificações vêm com o nome "Windows PowerShell", porque o ícone é um script do PowerShell.
+
+**Com janela:** dois cliques no `XIXICA.bat` (Windows) ou `npm run iniciar` (qualquer sistema). Tudo o que acontece aparece na janela, e ela avisa quando estiver pronto ("Tudo ligado!"). Pra desligar, feche a janela ou aperte **Ctrl+C**.
+
+Dos dois jeitos, ao desligar o bot avisa no chat e sai das calls.
+
+**Na primeira vez, use o jeito com janela.** O Lavalink pede o login do YouTube, e aparece na janela algo como:
 
 ```
 OAUTH INTEGRATION: To give youtube-source access to your account, go to https://www.google.com/device and enter code XXX-XXX-XXXX
@@ -150,7 +164,13 @@ Abra o `logs/lavalink.log` e procure linhas `Client [...] failed:`. O YouTube mu
 O endereço de volta não está cadastrado. No Developer Portal, em **OAuth2 > Redirects**, precisa estar exatamente `<PAINEL_URL>/auth/callback`, salvo com **Save Changes**. Abra o painel pelo mesmo endereço do `PAINEL_URL` (por exemplo, `localhost` e `127.0.0.1` contam como sites diferentes).
 
 **"O XIXICA já parece estar rodando".**
-Já tem uma janela do XIXICA aberta. Se não tiver nenhuma, use o `Parar XIXICA.bat` (ou `npm run parar`) e tente de novo.
+Já tem um XIXICA aberto, numa janela ou no ícone perto do relógio. Se não tiver nenhum, use o `Parar XIXICA.bat` (ou `npm run parar`) e tente de novo.
+
+**O ícone não aparece perto do relógio.**
+O Windows costuma esconder ícones novos na setinha **^**. Dá pra arrastar o ícone de lá pra barra, pra ele ficar sempre visível.
+
+**O atalho parou de funcionar depois que mudei a pasta de lugar.**
+O atalho guarda o caminho da pasta. Rode `npm run atalho` de novo.
 
 **Comandos aparecendo duas vezes.**
 Acontece quando você usou o deploy com `GUILD_ID` e depois sem (ou o contrário). Com o `.env` no modo que você **não** quer mais, rode `npm run deploy -- --limpar` (apaga os comandos daquele modo). Depois volte o `.env` ao modo certo.
@@ -173,6 +193,9 @@ src/
 painel/               o painel web (React + Vite)
 scripts/
   iniciar.js          liga Lavalink, bot e túnel numa janela só
+  bandeja.ps1         o ícone perto do relógio (Windows): liga o iniciar.js sem janela
+  criar-atalho.ps1    cria o atalho do ícone (npm run atalho)
+  xixica.ico          o ícone
   parar.js            desliga quando ficou rodando sem janela (Windows)
 lavalink/             Lavalink.jar + application.yml (você coloca; ficam fora do git)
 ```

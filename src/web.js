@@ -37,7 +37,7 @@ export function iniciarServidor(lavalink, localizarUsuario) {
   // Monta o que o painel precisa ver de um servidor do Discord.
   // Atenção: aqui NÃO pode lançar erro se não houver player, é um estado normal.
   // naCall separa dois estados que têm a mesma fila vazia: "bot fora da call" (a busca do
-  // painel não funciona) e "bot na call esperando os 2 minutos" (a busca funciona).
+  // painel não funciona) e "bot na call esperando os 10 minutos" (a busca funciona).
   function montarEstado(guildId) {
     const player = lavalink.getPlayer(guildId);
     if (!player) return { naCall: false, atual: null, proximas: [] };
