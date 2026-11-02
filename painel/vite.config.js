@@ -14,6 +14,7 @@ export default defineConfig({
       '/socket.io': { target: 'http://localhost:3000', ws: true },
       // login com o Discord (o cookie de localhost:3000 também vale aqui: cookie ignora a porta)
       '/auth': { target: 'http://localhost:3000' },
+      '/icone.png': { target: 'http://localhost:3000' }, // ícone da aba (a foto do bot)
     },
   },
 })

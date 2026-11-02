@@ -18,7 +18,8 @@ const PORTA = process.env.PORT ?? 3000;
 const PASTA_PAINEL = fileURLToPath(new URL('../painel/dist', import.meta.url));
 
 // localizarUsuario(userId) -> { guildId, nome } | null: vem do index.js (precisa do client do Discord)
-export function iniciarServidor(lavalink, localizarUsuario) {
+// fotoDoBot() -> endereço da foto de perfil do bot no Discord (ou null, antes de ele ficar online)
+export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
   const app = express();
   const servidor = createServer(app);
   // Sem CORS: a página e o socket vêm do MESMO endereço. Em produção o Express serve o build;
@@ -27,6 +28,13 @@ export function iniciarServidor(lavalink, localizarUsuario) {
 
   // login com o Discord: /auth/login, /auth/callback, /auth/eu, /auth/sair (ver auth.js)
   registrarRotasDeLogin(app);
+
+  // ícone da aba do painel = a foto do bot no Discord (trocou a foto lá, muda aqui também)
+  app.get('/icone.png', (_req, res) => {
+    const foto = fotoDoBot();
+    if (!foto) return res.sendStatus(404);
+    res.redirect(foto);
+  });
 
   // o painel pronto: localhost:3000/ -> painel/dist/index.html
   app.use(express.static(PASTA_PAINEL));

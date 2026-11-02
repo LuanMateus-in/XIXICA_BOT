@@ -95,7 +95,7 @@ Dois jeitos, e os dois ligam tudo na ordem certa (Lavalink, bot e túnel):
 npm run atalho
 ```
 
-Isso cria o atalho **XIXICA** na Área de Trabalho e no Menu Iniciar. Abrindo por ele, o XIXICA liga sem janela nenhuma e aparece um ícone roxo perto do relógio (se não aparecer, olhe na setinha **^**):
+Isso cria o atalho **XIXICA** na Área de Trabalho e no Menu Iniciar, com a foto de perfil do seu bot como ícone (a mesma que aparece na aba do painel; sem foto, fica uma nota musical roxa). Abrindo por ele, o XIXICA liga sem janela nenhuma e o ícone aparece perto do relógio (se não aparecer, olhe na setinha **^**):
 - bolinha amarela: ligando ou desligando;
 - bolinha verde: ligado;
 - ícone cinza: desligado.
@@ -169,8 +169,8 @@ Já tem um XIXICA aberto, numa janela ou no ícone perto do relógio. Se não ti
 **O ícone não aparece perto do relógio.**
 O Windows costuma esconder ícones novos na setinha **^**. Dá pra arrastar o ícone de lá pra barra, pra ele ficar sempre visível.
 
-**O atalho parou de funcionar depois que mudei a pasta de lugar.**
-O atalho guarda o caminho da pasta. Rode `npm run atalho` de novo.
+**O atalho parou de funcionar depois que mudei a pasta de lugar, ou troquei a foto do bot e o ícone não mudou.**
+O atalho guarda o caminho da pasta e uma cópia da foto. Rode `npm run atalho` de novo (com o XIXICA fechado, pro ícone da bandeja mudar também).
 
 **Comandos aparecendo duas vezes.**
 Acontece quando você usou o deploy com `GUILD_ID` e depois sem (ou o contrário). Com o `.env` no modo que você **não** quer mais, rode `npm run deploy -- --limpar` (apaga os comandos daquele modo). Depois volte o `.env` ao modo certo.
@@ -195,7 +195,7 @@ scripts/
   iniciar.js          liga Lavalink, bot e túnel numa janela só
   bandeja.ps1         o ícone perto do relógio (Windows): liga o iniciar.js sem janela
   criar-atalho.ps1    cria o atalho do ícone (npm run atalho)
-  xixica.ico          o ícone
+  xixica.ico          o ícone padrão (o atalho usa a foto do bot, quando tem)
   parar.js            desliga quando ficou rodando sem janela (Windows)
 lavalink/             Lavalink.jar + application.yml (você coloca; ficam fora do git)
 ```

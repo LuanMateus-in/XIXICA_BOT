@@ -2,6 +2,7 @@
 # Liga o XIXICA sem janela e controla tudo pelo menu do ícone (clique nele):
 # Abrir painel, Ligar, Desligar, Ver logs e Fechar.
 #   - ícone colorido com bolinha verde: ligado;
+#   (o ícone é a foto do bot no Discord, gerada pelo npm run atalho; sem ela, scripts/xixica.ico)
 #   - bolinha amarela: ligando ou desligando;
 #   - ícone cinza: desligado.
 # Avisos importantes (pronto, erros, login do YouTube) aparecem como notificação.
@@ -16,7 +17,7 @@ $criado = $false
 $mutex = New-Object System.Threading.Mutex($true, 'Local\XIXICA-bandeja', [ref]$criado)
 if (-not $criado) {
   [System.Windows.Forms.MessageBox]::Show(
-    "O XIXICA já está aberto: procure o ícone roxo perto do relógio (às vezes ele fica escondido na setinha ^).",
+    "O XIXICA já está aberto: procure o ícone do XIXICA perto do relógio (às vezes ele fica escondido na setinha ^).",
     'XIXICA', 'OK', 'Information') | Out-Null
   exit
 }
@@ -63,7 +64,10 @@ public class XixicaBandeja : ApplicationContext
     public XixicaBandeja(string raiz)
     {
         this.raiz = raiz;
-        using (Icon original = new Icon(Path.Combine(raiz, @"scripts\xixica.ico"), SystemInformation.SmallIconSize))
+        // a foto do bot (gerada pelo npm run atalho) ou, sem ela, o ícone padrão
+        string[] fotos = Directory.GetFiles(Path.Combine(raiz, "scripts"), "xixica-avatar*.ico");
+        string arquivoIcone = fotos.Length > 0 ? fotos[0] : Path.Combine(raiz, @"scripts\xixica.ico");
+        using (Icon original = new Icon(arquivoIcone, SystemInformation.SmallIconSize))
         {
             iconeLigado = Variante(original, false, Color.FromArgb(34, 197, 94));
             iconeLigando = Variante(original, false, Color.FromArgb(245, 158, 11));

@@ -47,7 +47,11 @@ client.lavalink.nodeManager.on('error', (node, erro) => console.error('Erro no L
 // - notificar(guildId): manda o ESTADO (a fila atual). Chamar sempre que a fila mudar E já
 //   estiver no estado final (ver os eventos abaixo).
 // - avisar(guildId, mensagem): manda um ACONTECIMENTO, que aparece e some (ex.: "não consegui tocar X").
-const { notificar, avisar } = iniciarServidor(client.lavalink, localizarUsuario);
+const { notificar, avisar } = iniciarServidor(
+  client.lavalink,
+  localizarUsuario,
+  () => client.user?.displayAvatarURL({ extension: 'png', size: 64 }) ?? null,
+);
 
 // Onde a pessoa está ouvindo o bot: { guildId, nome } se ela estiver no canal de voz de algum
 // player, ou null. É a "autorização" do painel (o login só diz quem é; isto diz o que pode).
