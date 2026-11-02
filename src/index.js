@@ -144,8 +144,9 @@ async function garantirPlayer(interaction) {
 const timersSaida = new Map();
 
 // manda uma mensagem no canal de texto em que o player foi criado
+// (devolve a Promise: quase ninguém espera, mas o desligar() precisa esperar a mensagem sair)
 function falarNoChat(player, mensagem) {
-  client.channels.cache.get(player.textChannelId)?.send(mensagem).catch(console.error);
+  return client.channels.cache.get(player.textChannelId)?.send(mensagem).catch(console.error);
 }
 
 client.lavalink.on('trackStart', (player) => {
@@ -186,12 +187,14 @@ const SAIDA = {
   COMANDO: 'Xixica:Sair',                    // /sair
   BUSCA_FALHOU: 'Xixica:BuscaFalhou',        // /tocar entrou na call mas a música não deu certo
   NAO_CONECTOU: 'Xixica:NaoConectou',        // nem chegou a entrar (o "Entrei" não foi dito)
+  DESLIGANDO: 'Xixica:Desligando',           // o bot está sendo desligado (ver desligar())
 };
 const FRASES_SAIDA = {
   [SAIDA.INATIVIDADE]: 'A fila acabou, saí da call 👋',
   [SAIDA.COMANDO]: 'Saí da call',
   [SAIDA.BUSCA_FALHOU]: 'Saí da call',
   [SAIDA.NAO_CONECTOU]: null, // não entrou, então não tem o que anunciar
+  [SAIDA.DESLIGANDO]: null,   // a frase é mandada pelo desligar(), que espera ela sair
 };
 
 client.lavalink.on('playerDestroy', (player, motivo) => {
@@ -364,3 +367,27 @@ client.on(Events.InteractionCreate, async (interaction) => {
 });
 
 client.login(process.env.DISCORD_TOKEN);
+
+// ---------- Desligar com educação ----------
+// Sem isto, quando o processo morre o bot fica "fantasma" na call por um tempo, sem avisar.
+// Aqui ele avisa no chat, sai de cada call e só então desconecta do Discord.
+// Sinais: Ctrl+C (SIGINT), fechar a janela do terminal no Windows (SIGHUP; o Windows dá
+// uns 5 segundos antes de matar o processo) e o pedido de encerrar de outro programa (SIGTERM).
+let desligando = false;
+async function desligar(sinal) {
+  if(desligando) return; // Ctrl+C duas vezes, ou dois sinais juntos
+  desligando = true;
+  console.log(`Desligando (${sinal})...`);
+  // se algo travar (ex.: Discord sem responder), sai assim mesmo
+  setTimeout(() => process.exit(0), 4000).unref();
+
+  for(const player of [...client.lavalink.players.values()]){
+    await falarNoChat(player, 'Fui desligado, até a próxima 👋');
+    await player.destroy(SAIDA.DESLIGANDO).catch(console.error);
+  }
+  await client.destroy();
+  process.exit(0);
+}
+for(const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP']){
+  process.on(sinal, () => desligar(sinal));
+}

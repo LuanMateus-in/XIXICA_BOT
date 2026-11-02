@@ -4,3 +4,4 @@ lavalink/*.jar
 lavalink/plugins/
 lavalink/application.yml
 .lavalink-backup/
+logs/

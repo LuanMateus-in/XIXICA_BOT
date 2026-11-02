@@ -5,6 +5,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "iniciar": "node scripts/iniciar.js",
+    "parar": "node scripts/parar.js",
     "start": "node --env-file=.env src/index.js",
     "deploy": "node --env-file=.env src/deploy-commands.js",
     "test": "echo \"Error: no test specified\" && exit 1"
