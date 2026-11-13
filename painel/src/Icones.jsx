@@ -2,7 +2,8 @@
 // stroke="currentColor": o ícone pega a cor do texto do botão, então funciona no claro e no escuro.
 // aria-hidden: o leitor de tela ignora o desenho; quem descreve a ação é o aria-label do botão.
 
-function Icone({ tamanho = 20, className, children }) {
+// espessura: a grossura do traço. Desenho grande (a abelha das telas vazias) fica melhor fino.
+function Icone({ tamanho = 20, espessura = 2, className, children }) {
   return (
     <svg
       className={className}
@@ -11,7 +12,7 @@ function Icone({ tamanho = 20, className, children }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={espessura}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -107,13 +108,30 @@ export function IconeArrastar(props) {
   );
 }
 
-export function IconeMusica(props) {
+// A abelha da XIXICA, de frente: asas, cabeça com antenas e o corpo listrado.
+// (O mesmo desenho vira o marcador da barra de progresso, no App.css, e o ícone padrão do
+// atalho, no scripts/xixica.ico: se mudar aqui, vale mudar lá também.)
+export function IconeAbelha(props) {
   return (
     <Icone {...props}>
-      <path d="M9 18V5l12-2v13" />
-      <circle cx="6" cy="18" r="3" />
-      <circle cx="18" cy="16" r="3" />
+      <ellipse cx="7.2" cy="9" rx="3.9" ry="2.3" transform="rotate(-28 7.2 9)" />
+      <ellipse cx="16.8" cy="9" rx="3.9" ry="2.3" transform="rotate(28 16.8 9)" />
+      <circle cx="12" cy="7.2" r="1.9" />
+      <path d="M11.2 5.5c-.4-1.3-1.2-2.2-2.3-2.4M12.8 5.5c.4-1.3 1.2-2.2 2.3-2.4" />
+      <path d="M12 9.6c2.3 0 3.8 2.1 3.8 4.7 0 3-1.8 5.4-3.8 6.4-2-1-3.8-3.4-3.8-6.4 0-2.6 1.5-4.7 3.8-4.7z" />
+      <path d="M8.5 12.8h7M8.3 15.4h7.4M9 18h6" />
     </Icone>
+  );
+}
+
+// Um favo de mel (hexágono em pé): o fundo do botão de tocar e dos "+" da busca.
+// Duas peças, pintadas pelo CSS: o anel (só o contorno) e o miolo (o recheio).
+export function Favo({ className = 'favo' }) {
+  return (
+    <svg className={className} viewBox="0 0 60 60" aria-hidden="true">
+      <polygon className="favo-anel" points="30,2 54.2,16 54.2,44 30,58 5.8,44 5.8,16" />
+      <polygon className="favo-miolo" points="30,7.5 49.4,18.75 49.4,41.25 30,52.5 10.6,41.25 10.6,18.75" />
+    </svg>
   );
 }
 

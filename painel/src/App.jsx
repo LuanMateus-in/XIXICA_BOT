@@ -3,7 +3,7 @@ import { arrayMove } from '@dnd-kit/sortable';
 import { socket } from './socket.js';
 import Busca from './Busca.jsx';
 import Fila from './Fila.jsx';
-import { IconeMusica } from './Icones.jsx';
+import { IconeAbelha } from './Icones.jsx';
 import './App.css';
 
 // O estado que o bot manda, mais a hora em que chegou: a barra de progresso anda a partir dela
@@ -175,7 +175,7 @@ export default function App() {
   if (usuario === undefined) {
     conteudo = semResposta ? (
       <div className="vazio">
-        <IconeMusica tamanho={36} />
+        <IconeAbelha tamanho={48} espessura={1.2} className="ornamento" />
         <p>Não consegui falar com o bot</p>
         <p className="aviso">Ele pode estar fora do ar.</p>
         <button type="button" className="botao-texto" onClick={() => window.location.reload()}>
@@ -188,7 +188,7 @@ export default function App() {
   } else if (usuario === null) {
     conteudo = (
       <div className="vazio">
-        <IconeMusica tamanho={36} />
+        <IconeAbelha tamanho={48} espessura={1.2} className="ornamento" />
         <p>Entre com o Discord para usar o painel</p>
         <p className="aviso">Você precisa estar na call em que o bot está tocando.</p>
         {/* um link comum: quem faz o login é o servidor (/auth/login manda pro Discord) */}
@@ -200,7 +200,7 @@ export default function App() {
   } else if (foraDaCall) {
     conteudo = (
       <div className="vazio">
-        <IconeMusica tamanho={36} />
+        <IconeAbelha tamanho={48} espessura={1.2} className="ornamento" />
         <p>{foraDaCall}</p>
         <p className="aviso">Entre no canal de voz do bot (ou chame ele com /tocar) e tente de novo.</p>
         <button type="button" className="botao-texto" onClick={tentarDeNovo}>
@@ -216,7 +216,7 @@ export default function App() {
   } else if (!fila.naCall) {
     conteudo = (
       <div className="vazio">
-        <IconeMusica tamanho={36} />
+        <IconeAbelha tamanho={48} espessura={1.2} className="ornamento" />
         <p>O bot não está em nenhuma call</p>
         <p className="aviso">Use /tocar no Discord para chamá-lo</p>
       </div>
@@ -225,7 +225,7 @@ export default function App() {
     // na call, esperando os 10 minutos antes de sair: dá pra buscar e adicionar
     conteudo = (
       <div className="vazio">
-        <IconeMusica tamanho={36} />
+        <IconeAbelha tamanho={48} espessura={1.2} className="ornamento" />
         <p>Nada tocando agora</p>
         <p className="aviso">Busque uma música acima para começar</p>
       </div>

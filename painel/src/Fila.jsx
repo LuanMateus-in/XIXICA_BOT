@@ -17,8 +17,8 @@ import { CSS } from '@dnd-kit/utilities';
 import { useEffect, useState } from 'react';
 import { exibirDuracao, formatarDuracao } from './formatar.js';
 import {
-  IconeArrastar, IconeEmbaralhar, IconeMusica, IconePausar, IconePular, IconeRemover, IconeRepetir,
-  IconeTocar,
+  Favo, IconeAbelha, IconeArrastar, IconeEmbaralhar, IconePausar, IconePular, IconeRemover,
+  IconeRepetir, IconeTocar,
 } from './Icones.jsx';
 
 // O botão de repetir passa pelos modos nesta ordem: desligado -> fila -> música -> desligado.
@@ -70,20 +70,12 @@ export default function Fila({ estado, acoes }) {
       {atual && (
         <section className={pausado ? 'atual pausada' : 'atual'}>
           <h2>{pausado ? 'Pausada' : 'Tocando agora'}</h2>
-          <div className="atual-corpo">
-            {atual.capa ? (
-              <img className="capa capa-grande" src={atual.capa} alt="" />
-            ) : (
-              <div className="capa capa-grande capa-vazia">
-                <IconeMusica tamanho={28} />
-              </div>
-            )}
-            <div className="info">
-              <p className="titulo">{atual.titulo}</p>
-              <p className="detalhes">
-                {atual.autor} · pedida por {atual.pedidoPor}
-              </p>
-            </div>
+          <Disco capa={atual.capa} />
+          <div className="atual-texto">
+            <p className="titulo">{atual.titulo}</p>
+            <p className="detalhes">
+              <em>{atual.autor}</em> · pedida por {atual.pedidoPor}
+            </p>
           </div>
 
           <BarraDeProgresso estado={estado} aoPosicionar={acoes.aoPosicionar} />
@@ -99,14 +91,15 @@ export default function Fila({ estado, acoes }) {
             >
               <IconeEmbaralhar />
             </button>
-            {/* a ação principal: pausar ou continuar, conforme o estado */}
+            {/* a ação principal: pausar ou continuar, conforme o estado. O botão é um favo de mel */}
             <button
               type="button"
-              className="botao-icone botao-principal botao-tocar"
+              className="botao-icone botao-tocar"
               onClick={() => (pausado ? aoContinuar(atual.uid) : aoPausar(atual.uid))}
               aria-label={pausado ? 'Continuar' : 'Pausar'}
               title={pausado ? 'Continuar' : 'Pausar'}
             >
+              <Favo />
               {pausado ? <IconeTocar tamanho={24} /> : <IconePausar tamanho={24} />}
             </button>
             <button
@@ -132,8 +125,11 @@ export default function Fila({ estado, acoes }) {
         </section>
       )}
 
-      <section>
-        <h2>Próximas</h2>
+      <section className="fila">
+        <div className="fila-cabecalho">
+          <h2>A seguir</h2>
+          {proximas.length > 0 && <span className="resumo">{resumoDaFila(proximas)}</span>}
+        </div>
         {proximas.length === 0 ? (
           <p className="aviso">Nada na fila</p>
         ) : (
@@ -160,6 +156,33 @@ export default function Fila({ estado, acoes }) {
         )}
       </section>
     </>
+  );
+}
+
+// "3 músicas · 11:42": quantas faltam e quanto tempo dá (as ao vivo não têm duração e ficam
+// de fora da conta)
+function resumoDaFila(proximas) {
+  const quantas = `${proximas.length} ${proximas.length === 1 ? 'música' : 'músicas'}`;
+  const total = proximas.reduce((soma, musica) => soma + (musica.aoVivo ? 0 : musica.duracao), 0);
+  return total > 0 ? `${quantas} · ${formatarDuracao(total)}` : quantas;
+}
+
+// O disco do "Tocando agora": a capa da música vira o rótulo do vinil. Ele gira enquanto toca
+// e para quando pausa, e o braço da agulha sai de cima do disco (os dois pelo CSS, a partir da
+// classe .pausada da seção). É só enfeite: o leitor de tela ignora (o título já diz tudo).
+function Disco({ capa }) {
+  return (
+    <div className="toca-discos" aria-hidden="true">
+      <div className="disco">
+        <div className="disco-rotulo">
+          {/* sem capa: um rótulo de mel com a abelha, como um selo de gravadora */}
+          {capa ? <img src={capa} alt="" /> : <IconeAbelha tamanho={44} espessura={1.4} />}
+        </div>
+      </div>
+      {/* o reflexo da luz fica parado enquanto o disco gira por baixo */}
+      <div className="disco-brilho" />
+      <div className="braco" />
+    </div>
   );
 }
 
@@ -251,9 +274,14 @@ function ItemFila({ musica, posicao, aoRemover }) {
         <IconeArrastar />
       </button>
       <div className="info">
-        <span className="titulo">{musica.titulo}</span>
+        {/* como num programa impresso: título ........ duração */}
+        <span className="linha-titulo">
+          <span className="titulo">{musica.titulo}</span>
+          <span className="pontilhado" aria-hidden="true" />
+          <span className="duracao">{exibirDuracao(musica)}</span>
+        </span>
         <span className="detalhes">
-          {musica.autor} · {exibirDuracao(musica)} · pedida por {musica.pedidoPor}
+          <em>{musica.autor}</em> · pedida por {musica.pedidoPor}
         </span>
       </div>
       <button

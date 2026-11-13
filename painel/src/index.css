@@ -1,54 +1,58 @@
-/* Base do painel: cores, fonte e um "reset" leve. Os componentes ficam no App.css. */
+/* Base do painel: cores, letras, papel e um "reset" leve. Os componentes ficam no App.css.
+   A ideia vem da foto da XIXICA (uma gravura antiga): o painel é um impresso. Papel creme,
+   tinta marrom-escura, mel como a segunda cor da impressão, filetes no lugar de cartões. */
 
 :root {
-  /* A paleta vem da foto da XIXICA (a abelha de chapéu): uma ilustração antiga em papel
-     creme, com tinta marrom-escura e o mel como única cor de destaque. */
-  --bg: #f3ebda;          /* papel */
-  --bg-luz: #faf5ea;      /* o papel mais claro no alto da página (ver o body) */
-  --surface: #fbf7ee;
-  --text: #2a2017;        /* tinta marrom, quase preta */
-  --muted: #7d6b54;
-  --border: #e3d6bc;
-  --hover: #efe5d0;
-  --accent: #9a5c0c;      /* mel escuro: contraste bom sobre o papel */
-  --sobre-destaque: #fbf7ee; /* texto/ícone em cima do mel */
-  --danger: #a3392b;      /* tijolo */
-  --danger-bg: #f6e1d9;
-  --ok: #4d6b2f;          /* verde-oliva */
-  --ok-bg: #e8ecd5;
-  --sombra: rgba(70, 45, 15, 0.14);
+  --bg: #f1e8d4;          /* papel */
+  --surface: #f8f2e4;     /* papel mais claro: o que fica "por cima" (busca, aviso) */
+  --text: #261c13;        /* tinta */
+  --muted: #76654f;       /* tinta gasta: datas, autores, rótulos */
+  --border: #cdbd9c;      /* filete fino */
+  --hover: #e9dec5;
+  --accent: #9a5a0a;      /* mel: a segunda cor da impressão */
+  --sobre-destaque: #f8f2e4; /* letra/ícone em cima do mel */
+  --danger: #9e3324;      /* vermelho de carimbo */
+  --danger-bg: #f3dccf;
+  --ok: #4a6629;          /* verde-oliva */
+  --ok-bg: #e4e8cc;
+  --sombra: rgba(60, 38, 12, 0.18);
+  --vinil: #1a140e;       /* o disco é preto nos dois temas */
+  --grao: 0.5;            /* força da textura do papel */
 
-  --radius: 12px;
-  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  /* serifada de livro antigo (todas vêm com o sistema): títulos e nomes das músicas */
-  --serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
-  --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --radius: 2px;          /* impresso tem canto reto; quase nada arredondado */
+  --display: 'IM Fell English', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --versalete: 'IM Fell English SC', 'IM Fell English', Georgia, serif;
+  --serif: 'Crimson Pro', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  /* o que já usava --sans continua funcionando, agora na serifada do texto */
+  --sans: var(--serif);
 
   color-scheme: light dark;
-  font: 15px/1.5 var(--sans);
+  font: 17px/1.45 var(--serif);
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* modo escuro automático, segue o sistema: o mesmo papel, à noite (mel claro no marrom) */
+/* modo escuro automático, segue o sistema: o mesmo impresso, à luz de vela */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #17120d;
-    --bg-luz: #221a12;
-    --surface: #211a13;
-    --text: #f0e6d2;
-    --muted: #a8967b;
-    --border: #382c20;
-    --hover: #2b2219;
-    --accent: #e2a24a;
-    --sobre-destaque: #1f160c;
-    --danger: #e48a72;
-    --danger-bg: rgba(228, 138, 114, 0.12);
-    --ok: #a9c27a;
-    --ok-bg: rgba(169, 194, 122, 0.12);
-    --sombra: rgba(0, 0, 0, 0.45);
+    --bg: #16110c;
+    --surface: #1f1811;
+    --text: #efe3c9;
+    --muted: #a8957a;
+    --border: #3e3124;
+    --hover: #2a2017;
+    --accent: #dca047;
+    --sobre-destaque: #1a1209;
+    --danger: #e38b70;
+    --danger-bg: rgba(227, 139, 112, 0.12);
+    --ok: #a8c27a;
+    --ok-bg: rgba(168, 194, 122, 0.12);
+    --sombra: rgba(0, 0, 0, 0.5);
+    --vinil: #0b0806;
+    --grao: 0.28;
   }
 }
 
@@ -58,13 +62,26 @@
   box-sizing: border-box;
 }
 
-/* o papel um pouco mais claro no alto, como uma folha iluminada de cima */
 body {
   margin: 0;
-  background: radial-gradient(120% 70% at 50% 0%, var(--bg-luz), var(--bg) 70%) fixed;
+  background: var(--bg);
+}
+
+/* O grão do papel: um ruído desenhado pelo próprio navegador (SVG), fixo por cima de tudo e
+   transparente pro mouse. Sem imagem pra baixar. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--grao);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .16 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 }
 
 #root {
+  position: relative;
+  z-index: 1;
   min-height: 100svh;
 }
 
@@ -74,7 +91,7 @@ p {
   margin: 0;
 }
 
-/* botões e campos herdam a fonte e a cor da página (o padrão do navegador não herda) */
+/* botões e campos herdam a letra e a cor da página (o padrão do navegador não herda) */
 button,
 input {
   font: inherit;
@@ -87,10 +104,14 @@ img {
 
 code {
   font-family: var(--mono);
-  font-size: 0.9em;
+  font-size: 0.85em;
   padding: 1px 6px;
-  border-radius: 4px;
   background: var(--hover);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--sobre-destaque);
 }
 
 /* contorno visível só pra quem navega pelo teclado */

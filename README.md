@@ -97,9 +97,9 @@ Dois jeitos, e os dois ligam tudo na ordem certa (Lavalink, bot e túnel):
 npm run atalho
 ```
 
-Isso cria o atalho **XIXICA** na Área de Trabalho e no Menu Iniciar, com a foto de perfil do seu bot como ícone (a mesma que aparece na aba do painel; sem foto, fica uma nota musical roxa). Abrindo por ele, o XIXICA liga sem janela nenhuma e o ícone aparece perto do relógio (se não aparecer, olhe na setinha **^**):
-- bolinha amarela: ligando ou desligando;
-- bolinha verde: ligado;
+Isso cria o atalho **XIXICA** na Área de Trabalho e no Menu Iniciar, com a foto de perfil do seu bot como ícone (a mesma que aparece na aba do painel; sem foto, fica um favo de mel com uma abelha). Abrindo por ele, o XIXICA liga sem janela nenhuma e o ícone aparece perto do relógio (se não aparecer, olhe na setinha **^**):
+- favinho (hexágono) amarelo no canto: ligando ou desligando;
+- favinho verde: ligado;
 - ícone cinza: desligado.
 
 Clicando no ícone: **Abrir painel**, **Ligar** ou **Desligar**, **Ver logs** e **Fechar**. Quando fica pronto, quando dá erro e quando o YouTube pede login, aparece uma notificação do Windows. As notificações vêm com o nome "Windows PowerShell", porque o ícone é um script do PowerShell.

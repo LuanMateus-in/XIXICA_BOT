@@ -1,36 +1,121 @@
-/* ---------- layout ---------- */
+/* O painel como um impresso antigo (programa de concerto, rótulo de disco):
+   - filetes de tinta no lugar de cartões com sombra; canto reto;
+   - versalete nos rótulos, gravura (IM Fell) nos títulos, serifada de livro no texto;
+   - no computador, duas colunas: o disco à esquerda, fixo; busca e fila à direita.
+   As cores e as letras estão no index.css. */
+
+/* ---------- página ---------- */
 
 .painel {
-  max-width: 600px;
+  max-width: 680px;
   margin: 0 auto;
-  padding: 48px 20px 64px;
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
+  padding: 40px 20px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
 }
 
-/* o nome, em letras de livro antigo, ao lado da foto da XIXICA */
+/* Com música tocando e tela larga: duas colunas. O disco fica parado à esquerda enquanto a
+   fila rola à direita. (:has = "o painel que tem uma seção .atual dentro") */
+@media (min-width: 920px) {
+  .painel:has(> .atual) {
+    max-width: 1100px;
+    padding-inline: 40px;
+    grid-template-columns: 340px minmax(0, 1fr);
+    grid-template-areas:
+      'topo topo'
+      'atual busca'
+      'atual fila';
+    grid-template-rows: auto auto 1fr;
+    column-gap: 72px;
+    row-gap: 36px;
+  }
+
+  .painel:has(> .atual) > .topo {
+    grid-area: topo;
+  }
+
+  .painel:has(> .atual) > .atual {
+    grid-area: atual;
+    position: sticky;
+    top: 32px;
+    align-self: start;
+  }
+
+  .painel:has(> .atual) > .busca {
+    grid-area: busca;
+  }
+
+  .painel:has(> .atual) > .fila {
+    grid-area: fila;
+  }
+}
+
+/* rótulo de seção em versalete, com um filete até a margem: "A SEGUIR ————————" */
+.painel h2 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  font-family: var(--versalete);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.painel h2::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.aviso {
+  color: var(--muted);
+  font-style: italic;
+}
+
+em {
+  font-style: italic;
+}
+
+/* ---------- cabeçalho: o "nome do jornal" ---------- */
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 3px double var(--text); /* régua dupla de impresso */
+}
+
 .marca {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
+  min-width: 0;
 }
 
 .painel h1 {
-  font-family: var(--serif);
-  font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: 0.22em;
+  font-family: var(--display);
+  font-size: 2.125rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.16em;
   color: var(--text);
 }
 
-/* a foto num medalhão: anel de mel com um respiro de papel por dentro */
+/* a foto num medalhão de gravura: filete, respiro, filete */
 .avatar {
-  width: 40px;
-  height: 40px;
-  padding: 2px;
-  border: 2px solid var(--accent);
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  padding: 3px;
+  border: 1px solid var(--text);
   border-radius: 50%;
+  outline: 1px solid var(--text);
+  outline-offset: 3px;
   background: var(--surface);
   object-fit: cover;
 }
@@ -40,69 +125,30 @@
   display: none;
 }
 
-/* títulos de seção: como a legenda de uma ilustração (serifada, em itálico) */
-.painel h2 {
-  margin-bottom: 12px;
-  font-family: var(--serif);
-  font-size: 0.9375rem;
-  font-style: italic;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.aviso {
-  color: var(--muted);
-}
-
-/* mensagem no topo que aparece e some (erro, sucesso ou aviso do bot) */
-.mensagem {
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  font-size: 0.875rem;
-}
-
-.mensagem-erro {
-  color: var(--danger);
-  background: var(--danger-bg);
-}
-
-.mensagem-sucesso {
-  color: var(--ok);
-  background: var(--ok-bg);
-}
-
-/* neutro: é um acontecimento do bot, não um erro de quem está usando */
-.mensagem-aviso {
-  color: var(--text);
-  background: var(--hover);
-  border: 1px solid var(--border);
-}
-
-/* estado vazio: ícone grande + mensagem + dica */
-.vazio {
+.conta {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 40px 20px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  text-align: center;
-}
-
-.vazio svg {
-  margin-bottom: 8px;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+  font-family: var(--versalete);
+  letter-spacing: 0.06em;
   color: var(--muted);
 }
 
-.vazio .aviso {
-  font-size: 0.875rem;
+.conta span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-/* a frase principal da tela vazia, no tom dos títulos */
-.vazio > p:first-of-type {
-  font-family: var(--serif);
-  font-size: 1.125rem;
+.conta a {
+  color: var(--text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.conta a:hover {
+  color: var(--accent);
 }
 
 /* ---------- botões ---------- */
@@ -111,10 +157,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+  background: transparent;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s, opacity 0.15s, transform 0.1s;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
 }
 
 .painel button:hover:not(:disabled) {
@@ -122,24 +169,23 @@
 }
 
 .painel button:active:not(:disabled) {
-  transform: scale(0.94);
+  transform: translateY(1px);
 }
 
 .painel button:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: default;
 }
 
-/* botão redondo só com ícone (pular, adicionar, remover) */
+/* botão só com ícone */
 .painel .botao-icone {
   flex-shrink: 0;
   width: 40px;
   height: 40px;
   padding: 0;
-  border-radius: 50%;
 }
 
-/* ação principal: cheio na cor de destaque */
+/* a ação principal: tinta cheia em mel */
 .painel .botao-principal {
   border-color: var(--accent);
   background: var(--accent);
@@ -147,13 +193,118 @@
 }
 
 .painel .botao-principal:hover:not(:disabled) {
-  background: var(--accent);
-  opacity: 0.85;
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
 }
 
-/* ---------- texto das músicas (fila e busca) ---------- */
+/* botão com ícone + texto (ações da playlist, "Tentar de novo") */
+.painel .botao-texto {
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 16px;
+  font-family: var(--versalete);
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+}
 
-/* min-width: 0 deixa o texto encolher e cortar com "…" em vez de empurrar o botão */
+.botao-texto-rotulo {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- aviso: um bilhete que aparece embaixo da tela ---------- */
+
+/* fixo, pra não empurrar o resto da página quando aparece e some */
+.mensagem {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 10;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 12px 18px;
+  transform: translateX(-50%);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 currentColor; /* sombra "carimbada", dura, sem desfoque */
+  font-size: 1rem;
+  animation: bilhete 0.18s ease-out;
+}
+
+.mensagem-erro {
+  color: var(--danger);
+}
+
+.mensagem-sucesso {
+  color: var(--ok);
+}
+
+.mensagem-aviso {
+  color: var(--text);
+}
+
+@keyframes bilhete {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* ---------- telas vazias (sem login, fora da call, nada tocando) ---------- */
+
+.vazio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 56px 20px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+}
+
+/* a abelha, como o ornamento de abertura de um capítulo */
+.ornamento {
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+
+.vazio > p:first-of-type {
+  font-family: var(--display);
+  font-size: 1.375rem;
+}
+
+.vazio .botao-texto {
+  margin-top: 14px;
+}
+
+/* o botão de login é um link (quem faz o login é o servidor), com cara de botão.
+   A cor é a do Discord: deixa claro pra onde a pessoa vai. */
+.botao-discord {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 0 22px;
+  border-radius: var(--radius);
+  background: #5865f2;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+
+.botao-discord:hover {
+  background: #4752c4;
+}
+
+/* ---------- texto das músicas (busca e fila) ---------- */
+
+/* min-width: 0 deixa o texto encolher e cortar com "…" em vez de empurrar os botões */
 .info {
   flex: 1;
   min-width: 0;
@@ -164,30 +315,28 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .detalhes {
   display: block;
-  margin-top: 2px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
   color: var(--muted);
 }
 
-/* capa das músicas: 16:9, o formato do YouTube */
+/* capa: 16:9 (o formato do YouTube), com um filete fino como foto colada no papel */
 .capa {
   flex-shrink: 0;
-  width: 64px;
+  width: 72px;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border-radius: 6px;
+  border: 1px solid var(--text);
   background: var(--hover);
 }
 
-/* sem imagem: mostra o ícone de música no lugar */
 .capa-vazia {
   display: flex;
   align-items: center;
@@ -195,192 +344,366 @@
   color: var(--muted);
 }
 
-/* ---------- tocando agora ---------- */
+.capa-grande {
+  width: 120px;
+}
+
+/* ---------- tocando agora: o toca-discos ---------- */
 
 .atual {
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  /* uma sombra baixa e quente: o cartão parece um papel por cima do outro */
-  box-shadow: 0 1px 0 var(--border), 0 12px 32px -20px var(--sombra);
+  --disco: 236px; /* o tamanho do disco; o braço da agulha acompanha */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
 
 .atual h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  align-self: stretch;
 }
 
-/* um favo de mel (hexágono) pulsando ao lado do "Tocando agora" */
+/* "———— TOCANDO AGORA ————": filete dos dois lados */
 .atual h2::before {
   content: '';
-  width: 9px;
-  height: 10px;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: var(--accent);
-  animation: pulsar 2s ease-in-out infinite;
+  flex: 1;
+  border-top: 1px solid var(--border);
 }
 
-@keyframes pulsar {
-  50% {
-    opacity: 0.3;
+.toca-discos {
+  position: relative;
+  width: calc(var(--disco) + 44px); /* o disco + o espaço do braço à direita */
+  height: var(--disco);
+  margin: 6px 0 22px;
+  padding-right: 44px;
+}
+
+/* sulcos: anéis finos alternando dois pretos */
+.disco {
+  position: relative;
+  width: var(--disco);
+  height: var(--disco);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 31%, rgba(255, 255, 255, 0.05) 31.5% 32%, transparent 32.5%),
+    repeating-radial-gradient(circle, var(--vinil) 0 1.6px, #2a2119 1.6px 2.4px);
+  box-shadow:
+    0 0 0 1px var(--text),
+    0 14px 30px -14px var(--sombra);
+  animation: rodar-disco 2.4s linear infinite;
+}
+
+/* o rótulo do disco: a capa da música recortada em círculo */
+.disco-rotulo {
+  position: absolute;
+  inset: 31%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--sobre-destaque);
+}
+
+.disco-rotulo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* o furo do meio */
+.disco::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--vinil);
+}
+
+/* reflexo da luz: fica parado enquanto o disco gira por baixo */
+.disco-brilho {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--disco);
+  height: var(--disco);
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 8%,
+    rgba(255, 255, 255, 0.11) 13%,
+    transparent 20% 52%,
+    rgba(255, 255, 255, 0.07) 58%,
+    transparent 66%
+  );
+}
+
+/* o braço da agulha: gira no pino (em cima, à direita). Tocando, a ponta fica no disco;
+   pausado, ele sai pro lado */
+.braco {
+  position: absolute;
+  top: 4px;
+  left: calc(var(--disco) + 20px);
+  width: 3px;
+  height: calc(var(--disco) * 0.7);
+  border-radius: 2px;
+  background: var(--text);
+  transform-origin: 50% 0;
+  transform: rotate(30deg);
+  transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+/* o pino */
+.braco::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border: 1px solid var(--text);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 4px var(--bg), inset 0 0 0 5px var(--text);
+}
+
+/* a cabeça da agulha */
+.braco::after {
+  content: '';
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  width: 11px;
+  height: 18px;
+  margin-left: -5.5px;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--text);
+}
+
+.pausada .disco {
+  animation-play-state: paused;
+}
+
+.pausada .braco {
+  transform: rotate(7deg);
+}
+
+@keyframes rodar-disco {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-.atual-corpo {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+.atual-texto {
+  max-width: 100%;
 }
 
-.capa-grande {
-  width: 112px;
-  border-radius: 8px;
-}
-
-/* o título da música atual pode quebrar linha: é o destaque da tela */
+/* o título da música atual: o destaque da página, em letra de gravura, pode quebrar linha */
 .atual .titulo {
   white-space: normal;
-  font-family: var(--serif);
-  font-size: 1.1875rem;
-  font-weight: 600;
-  line-height: 1.3;
+  font-family: var(--display);
+  font-size: 1.625rem;
+  font-weight: 400;
+  line-height: 1.15;
 }
 
 .atual .detalhes {
-  margin-top: 4px;
+  margin-top: 6px;
   white-space: normal;
+  font-size: 1rem;
 }
 
-/* pausada: a bolinha do título para de piscar e fica cinza */
-.atual.pausada h2::before {
-  animation: none;
-  background: var(--muted);
+/* pausada: o rótulo "PAUSADA" em mel, pra se notar de longe */
+.pausada h2 {
+  color: var(--accent);
 }
 
-/* barra de progresso: tempo tocado · barra · duração */
+/* ---------- barra de progresso: tempo · filete · duração ---------- */
+
 .progresso {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 16px;
+  align-self: stretch;
+  margin-top: 22px;
 }
 
 .progresso .tempo {
   flex-shrink: 0;
-  min-width: 3.2em;
+  min-width: 3.4em;
+  font-family: var(--mono);
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
   color: var(--muted);
+}
+
+.progresso .tempo:first-child {
+  text-align: left;
 }
 
 .progresso .tempo:last-child {
   text-align: right;
 }
 
-/* o input range sem a aparência do navegador: um traço fino com uma bolinha.
-   A altura de 20px é a área de clique (bem maior que o traço, bom pro dedo no celular) */
+/* o input range sem a aparência do navegador: um filete com um ponto de tinta.
+   Os 22px de altura são a área de clique (bem maior que o filete; bom pro dedo) */
 .progresso input {
   flex: 1;
   min-width: 0;
-  height: 20px;
+  height: 22px;
   margin: 0;
   background: transparent;
   appearance: none;
   cursor: pointer;
 }
 
-/* o traço: a parte tocada na cor de destaque (até --preenchido, que vem do Fila.jsx) */
+/* a parte tocada em mel (até --preenchido, que vem do Fila.jsx), o resto em filete fino */
 .progresso input::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
+  height: 3px;
   background: linear-gradient(to right, var(--accent) var(--preenchido), var(--border) var(--preenchido));
 }
 
 .progresso input::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
+  height: 3px;
   background: linear-gradient(to right, var(--accent) var(--preenchido), var(--border) var(--preenchido));
 }
 
+/* O marcador é a abelha (o desenho do IconeAbelha, deitado), voando pela música: corpo de mel,
+   asas de papel, contorno de tinta. Fica aqui como imagem porque o marcador do input range
+   não aceita HTML dentro. Uma versão por tema (no escuro, contorno claro e asas escuras). */
+.progresso {
+  --abelha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='rotate(90 12 12)' stroke='%23261c13' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='7.2' cy='9' rx='3.9' ry='2.3' transform='rotate(-28 7.2 9)' fill='%23f8f2e4'/%3E%3Cellipse cx='16.8' cy='9' rx='3.9' ry='2.3' transform='rotate(28 16.8 9)' fill='%23f8f2e4'/%3E%3Cpath d='M12 9.6c2.3 0 3.8 2.1 3.8 4.7 0 3-1.8 5.4-3.8 6.4-2-1-3.8-3.4-3.8-6.4 0-2.6 1.5-4.7 3.8-4.7z' fill='%23e0a43f'/%3E%3Cpath d='M8.5 12.8h7M8.3 15.4h7.4M9 18h6' fill='none'/%3E%3Ccircle cx='12' cy='7.2' r='1.9' fill='%23261c13'/%3E%3Cpath d='M11.2 5.5c-.4-1.3-1.2-2.2-2.3-2.4M12.8 5.5c.4-1.3 1.2-2.2 2.3-2.4' fill='none'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  .progresso {
+    --abelha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='rotate(90 12 12)' stroke='%23efe3c9' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='7.2' cy='9' rx='3.9' ry='2.3' transform='rotate(-28 7.2 9)' fill='%231f1811'/%3E%3Cellipse cx='16.8' cy='9' rx='3.9' ry='2.3' transform='rotate(28 16.8 9)' fill='%231f1811'/%3E%3Cpath d='M12 9.6c2.3 0 3.8 2.1 3.8 4.7 0 3-1.8 5.4-3.8 6.4-2-1-3.8-3.4-3.8-6.4 0-2.6 1.5-4.7 3.8-4.7z' fill='%23dca047'/%3E%3Cpath d='M8.5 12.8h7M8.3 15.4h7.4M9 18h6' fill='none' stroke='%231a1209'/%3E%3Ccircle cx='12' cy='7.2' r='1.9' fill='%23efe3c9'/%3E%3Cpath d='M11.2 5.5c-.4-1.3-1.2-2.2-2.3-2.4M12.8 5.5c.4-1.3 1.2-2.2 2.3-2.4' fill='none'/%3E%3C/g%3E%3C/svg%3E");
+  }
+}
+
 .progresso input::-webkit-slider-thumb {
-  width: 12px;
-  height: 12px;
-  margin-top: -4px; /* centraliza a bolinha no traço de 4px */
+  width: 26px;
+  height: 26px;
+  margin-top: -11.5px; /* centraliza a abelha no filete de 3px */
   border: none;
-  border-radius: 50%;
-  background: var(--accent);
+  background: var(--abelha) center / contain no-repeat;
   appearance: none;
-  transition: transform 0.1s;
+  transition: transform 0.12s;
 }
 
 .progresso input::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
+  width: 26px;
+  height: 26px;
   border: none;
-  border-radius: 50%;
-  background: var(--accent);
+  border-radius: 0;
+  background: var(--abelha) center / contain no-repeat;
 }
 
 .progresso input:hover::-webkit-slider-thumb {
-  transform: scale(1.3);
+  transform: scale(1.15);
 }
 
 .progresso input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
-  border-radius: 4px;
 }
 
 .progresso-ao-vivo {
-  margin-top: 12px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  margin-top: 18px;
+  font-family: var(--versalete);
+  letter-spacing: 0.14em;
   color: var(--danger);
 }
 
-/* controles: embaralhar · pausar/continuar · pular · repetir */
+/* ---------- controles: embaralhar · pausar/continuar · pular · repetir ---------- */
+
 .controles {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  margin-top: 12px;
+  gap: 18px;
+  margin-top: 14px;
 }
 
-/* os do lado: discretos, só o ícone */
+/* os do lado: só o ícone, sem caixa */
 .painel .controles .botao-icone {
   width: 44px;
   height: 44px;
   border-color: transparent;
-  background: transparent;
   color: var(--muted);
 }
 
 .painel .controles .botao-icone:hover:not(:disabled) {
-  background: var(--hover);
+  background: transparent;
   color: var(--text);
 }
 
-/* o do meio (pausar/continuar): o destaque, cheio e maior */
+/* O favo (Icones.jsx): um hexágono desenhado atrás do ícone do botão. Duas peças: o anel
+   (contorno de fora) e o miolo (o recheio). Cada botão escolhe as cores das duas. */
+.favo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.favo-anel,
+.favo-miolo {
+  stroke-linejoin: round;
+  transition: fill 0.15s, stroke 0.15s;
+}
+
+/* o ícone por cima do favo (o favo é absoluto e, sem isto, ficaria na frente) */
+.botao-tocar > svg:not(.favo),
+.botao-favo > svg:not(.favo) {
+  position: relative;
+}
+
+/* o do meio: um favo cheio de mel, com um anel em volta */
 .painel .controles .botao-tocar {
-  width: 56px;
-  height: 56px;
-  border-color: var(--accent);
-  background: var(--accent);
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border: none;
+  background: transparent;
   color: var(--sobre-destaque);
-  box-shadow: 0 6px 16px -8px var(--accent);
+}
+
+.botao-tocar .favo-anel {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.botao-tocar .favo-miolo {
+  fill: var(--accent);
+  stroke: var(--accent);
+  stroke-width: 2;
 }
 
 .painel .controles .botao-tocar:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--sobre-destaque);
-  opacity: 0.88;
+  background: transparent;
+  color: var(--bg);
 }
 
-/* repetir ligado: ícone na cor de destaque + um pontinho embaixo */
+.botao-tocar:hover .favo-anel {
+  stroke: var(--text);
+}
+
+.botao-tocar:hover .favo-miolo {
+  fill: var(--text);
+  stroke: var(--text);
+}
+
+/* repetir ligado: em mel, com um traço embaixo */
 .painel .controles .ligado,
 .painel .controles .ligado:hover:not(:disabled) {
   position: relative;
@@ -390,16 +713,34 @@
 .painel .controles .ligado::after {
   content: '';
   position: absolute;
-  bottom: 4px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
+  bottom: 5px;
+  width: 14px;
+  height: 2px;
   background: var(--accent);
 }
 
-/* ---------- próximas ---------- */
+/* ---------- a seguir: a fila, como a lista de um programa impresso ---------- */
 
-/* numeração feita no CSS (counter) pra alinhar os números numa coluna só */
+.fila-cabecalho {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.fila-cabecalho h2 {
+  flex: 1;
+}
+
+/* "3 músicas · 11:42", na ponta do filete */
+.resumo {
+  flex-shrink: 0;
+  margin-bottom: 14px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* a numeração sai do CSS (counter), com algarismos de estilo antigo */
 .proximas {
   list-style: none;
   margin: 0;
@@ -411,48 +752,80 @@
   counter-increment: fila;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 8px;
-  border-radius: 8px;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--border);
 }
 
 .proximas li::before {
-  content: counter(fila);
+  content: counter(fila) '.';
   flex-shrink: 0;
-  width: 1.5em;
+  width: 1.8em;
   text-align: right;
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
+  font-family: var(--display);
+  font-size: 1.125rem;
+  font-style: italic;
+  color: var(--accent);
 }
 
 .proximas li:hover {
   background: var(--hover);
 }
 
+/* título ........ duração: o pontilhado ocupa o espaço que sobra entre os dois */
+.linha-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.linha-titulo .titulo {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.pontilhado {
+  flex: 1 1 20px;
+  min-width: 14px;
+  border-bottom: 2px dotted var(--border);
+  transform: translateY(-4px);
+}
+
+.duracao {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
 /* alça de arrastar (⠿). order: -1 a coloca antes do número (o ::before) */
 .painel .alca {
   order: -1;
-  width: 32px;
+  width: 28px;
   border-color: transparent;
-  background: transparent;
-  color: var(--muted);
+  color: var(--border);
   cursor: grab;
   /* no celular, o dedo na alça é arraste, não rolagem (o resto do item continua rolando) */
   touch-action: none;
 }
 
-.painel .alca:hover:not(:disabled) {
-  color: var(--text);
-  background: transparent;
+.proximas li:hover .alca {
+  color: var(--muted);
 }
 
-/* o item que está sendo arrastado: "levanta" por cima dos outros */
+.painel .alca:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text);
+}
+
+/* o item arrastado "levanta" do papel, com a sombra carimbada */
 .proximas li.arrastando {
   position: relative;
   z-index: 1;
+  border: 1px solid var(--text);
   background: var(--surface);
-  box-shadow: 0 8px 24px var(--sombra);
+  box-shadow: 4px 4px 0 var(--text);
 }
 
 .proximas li.arrastando .alca {
@@ -467,7 +840,6 @@
 /* lixeira discreta: aparece ao passar o mouse (ou ao chegar nela pelo teclado) */
 .painel .remover {
   border-color: transparent;
-  background: transparent;
   color: var(--muted);
   opacity: 0;
 }
@@ -478,8 +850,8 @@
 }
 
 .painel .remover:hover:not(:disabled) {
-  color: var(--danger);
   background: var(--danger-bg);
+  color: var(--danger);
 }
 
 /* celular/tablet não tem "passar o mouse": a lixeira fica sempre visível */
@@ -487,13 +859,18 @@
   .painel .remover {
     opacity: 1;
   }
+
+  .painel .alca {
+    color: var(--muted);
+  }
 }
 
 /* ---------- busca ---------- */
 
 .busca form {
   display: flex;
-  gap: 8px;
+  align-items: stretch;
+  gap: 10px;
 }
 
 /* a lupa fica por cima do campo, no canto esquerdo */
@@ -506,29 +883,34 @@
 .campo-busca svg {
   position: absolute;
   top: 50%;
-  left: 14px;
+  left: 2px;
   transform: translateY(-50%);
   color: var(--muted);
   pointer-events: none; /* clicar na lupa foca o campo */
 }
 
+/* o campo é uma linha pra escrever em cima, como num formulário impresso */
 .campo-busca input {
   width: 100%;
-  height: 46px;
-  padding: 0 14px 0 44px; /* espaço à esquerda pra lupa */
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  height: 48px;
+  padding: 0 8px 0 32px;
+  border: none;
+  border-bottom: 1px solid var(--text);
+  border-radius: 0;
+  background: transparent;
+  font-size: 1.125rem;
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .campo-busca input:focus {
-  border-color: var(--accent);
+  border-bottom-color: var(--accent);
+  box-shadow: 0 1px 0 var(--accent); /* a linha engrossa em mel */
 }
 
 .campo-busca input::placeholder {
   color: var(--muted);
+  font-style: italic;
 }
 
 .campo-busca input:disabled {
@@ -536,22 +918,22 @@
   cursor: not-allowed;
 }
 
-/* botão principal: invertido (texto da cor do fundo) */
 .painel .botao-buscar {
-  min-width: 92px;
-  height: 46px;
-  padding: 0 18px;
+  min-width: 104px;
+  height: 48px;
+  padding: 0 20px;
   border-color: var(--text);
-  border-radius: var(--radius);
   background: var(--text);
   color: var(--bg);
-  font-size: 0.9375rem;
-  font-weight: 500;
+  font-family: var(--versalete);
+  font-size: 1.0625rem;
+  letter-spacing: 0.08em;
 }
 
 .painel .botao-buscar:hover:not(:disabled) {
-  background: var(--text);
-  opacity: 0.85;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--sobre-destaque);
 }
 
 .girando {
@@ -566,95 +948,71 @@
 
 .resultados {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 12px 0 0;
   padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-top: 1px solid var(--text);
 }
 
 .resultados li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-}
-
-.resultados li + li {
-  border-top: 1px solid var(--border);
+  gap: 14px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--border);
 }
 
 .resultados li:hover {
   background: var(--hover);
 }
 
-/* o "+" de cada resultado: contornado (dez círculos cheios de mel pesariam demais);
-   enche ao passar o mouse na linha ou no botão */
-.painel .resultados .botao-principal {
+/* o "+" de cada resultado: um favo só contornado (dez favos cheios pesariam demais);
+   enche de mel ao passar o mouse na linha */
+.painel .botao-favo {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--text);
 }
 
-.painel .resultados li:hover .botao-principal,
-.painel .resultados .botao-principal:focus-visible {
-  background: var(--accent);
+.botao-favo .favo-anel {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+
+.botao-favo .favo-miolo {
+  fill: transparent;
+  stroke: none;
+}
+
+.painel .botao-favo:hover:not(:disabled) {
+  background: transparent;
+}
+
+.painel .resultados li:hover .botao-favo,
+.painel .botao-favo:focus-visible {
   color: var(--sobre-destaque);
-  opacity: 1;
 }
 
-/* ---------- celular ---------- */
-
-@media (max-width: 480px) {
-  .painel {
-    padding-top: 32px;
-  }
-
-  .capa-grande {
-    width: 88px;
-  }
+.resultados li:hover .botao-favo .favo-anel,
+.botao-favo:focus-visible .favo-anel {
+  stroke: var(--accent);
 }
 
-/* ---------- acessibilidade ---------- */
-
-/* quem pediu ao sistema menos animação não vê nada piscando nem girando */
-@media (prefers-reduced-motion: reduce) {
-  .atual h2::before,
-  .girando {
-    animation: none;
-  }
-
-  .painel button:active:not(:disabled) {
-    transform: none;
-  }
+.resultados li:hover .botao-favo .favo-miolo,
+.botao-favo:focus-visible .favo-miolo {
+  fill: var(--accent);
 }
 
-/* ---------- avisos e playlist (Etapa 7B) ---------- */
-
-/* botão com ícone + texto (ações da playlist) */
-.painel .botao-texto {
-  gap: 8px;
-  min-height: 44px;
-  max-width: 100%;
-  padding: 0 16px;
-  border-radius: var(--radius);
-  font-size: 0.9375rem;
-  font-weight: 500;
-}
-
-/* o texto do botão corta com "…" (o título da música pode ser longo) */
-.botao-texto-rotulo {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+/* ---------- playlist (o resultado de um link de playlist) ---------- */
 
 .playlist {
-  margin-top: 8px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  margin-top: 12px;
+  padding: 18px 0;
+  border-top: 1px solid var(--text);
+  border-bottom: 1px solid var(--text);
 }
 
 .playlist-cabecalho {
@@ -665,27 +1023,33 @@
 
 .playlist .rotulo {
   display: block;
-  font-family: var(--serif);
-  font-size: 0.875rem;
-  font-style: italic;
+  font-family: var(--versalete);
+  letter-spacing: 0.14em;
   color: var(--accent);
 }
 
 .playlist-cabecalho .titulo {
-  font-family: var(--serif);
-  font-size: 1.125rem;
-  font-weight: 600;
+  white-space: normal;
+  font-family: var(--display);
+  font-size: 1.375rem;
+  font-weight: 400;
+  line-height: 1.2;
 }
 
 .playlist-previa {
-  margin: 14px 0;
-  padding-left: 22px;
-  font-size: 0.875rem;
+  margin: 16px 0;
+  padding-left: 26px;
   color: var(--muted);
 }
 
 .playlist-previa li {
-  padding: 2px 0;
+  padding: 1px 0;
+}
+
+.playlist-previa li::marker {
+  font-family: var(--display);
+  font-style: italic;
+  color: var(--accent);
 }
 
 .playlist-previa .titulo {
@@ -695,14 +1059,14 @@
 
 .playlist-previa .aviso {
   list-style: none;
-  margin-left: -22px;
-  font-size: 0.8125rem;
+  margin-left: -26px;
+  font-size: 0.9375rem;
 }
 
 .playlist-acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 
 /* "Só esta música" ocupa o espaço que sobrar; "Adicionar todas" fica do tamanho do texto */
@@ -712,57 +1076,60 @@
   justify-content: flex-start;
 }
 
-/* ---------- login (Etapa 8B) ---------- */
+/* ---------- celular ---------- */
 
-.topo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+@media (max-width: 520px) {
+  .painel {
+    padding: 24px 16px 96px;
+    gap: 30px;
+  }
+
+  .painel h1 {
+    font-size: 1.625rem;
+    letter-spacing: 0.12em;
+  }
+
+  .avatar {
+    width: 42px;
+    height: 42px;
+  }
+
+  .atual {
+    --disco: 196px;
+  }
+
+  .atual .titulo {
+    font-size: 1.375rem;
+  }
+
+  .capa {
+    width: 60px;
+  }
+
+  .capa-grande {
+    width: 96px;
+  }
+
+  .painel .botao-buscar {
+    min-width: 0;
+  }
 }
 
-.conta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
+/* ---------- acessibilidade ---------- */
 
-.conta span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+/* quem pediu ao sistema menos animação: o disco não gira, o braço não balança, nada pisca */
+@media (prefers-reduced-motion: reduce) {
+  .disco,
+  .girando,
+  .mensagem {
+    animation: none;
+  }
 
-.conta a {
-  color: var(--muted);
-}
+  .braco {
+    transition: none;
+  }
 
-.conta a:hover {
-  color: var(--text);
-}
-
-/* o botão de login é um link (quem faz o login é o servidor), com cara de botão.
-   A cor é a do Discord: deixa claro pra onde a pessoa vai. */
-.botao-discord {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 12px;
-  padding: 10px 20px;
-  border-radius: var(--radius);
-  background: #5865f2;
-  color: #fff;
-  font-weight: 600;
-  text-decoration: none;
-  transition: opacity 0.15s;
-}
-
-.botao-discord:hover {
-  opacity: 0.9;
-}
-
-.vazio .botao-texto {
-  margin-top: 12px;
+  .painel button:active:not(:disabled) {
+    transform: none;
+  }
 }

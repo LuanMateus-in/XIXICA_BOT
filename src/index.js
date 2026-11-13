@@ -9,7 +9,7 @@ import { iniciarServidor } from './web.js';
 // quanto tempo o bot espera na call depois que a fila acaba
 const TEMPO_PARA_SAIR = 10 * 60 * 1000; // 10 minutos
 
-// endereço do painel (o Express serve ele aqui); vai no "Entrei em #canal"
+// endereço do painel (o Express serve ele aqui); vai no "Cheguei em #canal"
 const PAINEL_URL = process.env.PAINEL_URL ?? 'http://localhost:3000';
 
 // GuildVoiceStates: necessário para saber em qual canal de voz o usuário está
@@ -143,7 +143,7 @@ async function garantirPlayer(interaction) {
   // "entrei" interessa ao servidor inteiro: vai pro chat (o "saí" sai do playerDestroy).
   // O link do painel pode ir público: sozinho ele não dá acesso a nada (precisa entrar com o
   // Discord E estar nesta call). <...> em volta evita o cartão de prévia do link no chat.
-  falarNoChat(player, `Entrei em <#${canal.id}> · painel: <${PAINEL_URL}>`);
+  falarNoChat(player, `🐝 Cheguei em <#${canal.id}> · painel: <${PAINEL_URL}>`);
   return { player, criadoAgora: true };
 }
 
@@ -200,12 +200,12 @@ const SAIDA = {
   INATIVIDADE: 'Xixica:Inatividade',         // a fila acabou e ninguém pôs nada em 10 minutos
   COMANDO: 'Xixica:Sair',                    // /sair
   BUSCA_FALHOU: 'Xixica:BuscaFalhou',        // /tocar entrou na call mas a música não deu certo
-  NAO_CONECTOU: 'Xixica:NaoConectou',        // nem chegou a entrar (o "Entrei" não foi dito)
+  NAO_CONECTOU: 'Xixica:NaoConectou',        // nem chegou a entrar (o "Cheguei" não foi dito)
   DESLIGANDO: 'Xixica:Desligando',           // o bot está sendo desligado (ver desligar())
 };
 const FRASES_SAIDA = {
-  [SAIDA.INATIVIDADE]: 'A fila acabou, saí da call 👋',
-  [SAIDA.COMANDO]: 'Saí da call',
+  [SAIDA.INATIVIDADE]: 'A fila acabou, voltei pra colmeia 🐝',
+  [SAIDA.COMANDO]: 'Saí da call 🐝',
   [SAIDA.BUSCA_FALHOU]: 'Saí da call',
   [SAIDA.NAO_CONECTOU]: null, // não entrou, então não tem o que anunciar
   [SAIDA.DESLIGANDO]: null,   // a frase é mandada pelo desligar(), que espera ela sair
@@ -289,15 +289,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
         const resultado = await buscar(player, busca, quemPediu(interaction));
         if(resultado.tipo === 'playlist' && !resultado.selecionada){
           const { adicionadas, total } = await adicionarVarias(player, resultado.tracks);
-          resposta = `📃 Adicionadas ${adicionadas} músicas de **${resultado.nome}**` +
+          resposta = `🍯 Adicionadas ${adicionadas} músicas de **${resultado.nome}**` +
             (adicionadas < total ? ` (de ${total}: o limite é ${MAX_POR_PLAYLIST} por vez e ${MAX_FILA} na fila)` : '');
         } else {
           const escolhida = resultado.tipo === 'playlist' ? resultado.selecionada : resultado.tracks[0];
           const musica = await adicionar(player, escolhida);
-          resposta = `✅ Adicionada: **${musica.titulo}** - ${musica.autor}`;
+          resposta = `🍯 Adicionada: **${musica.titulo}** - ${musica.autor}`;
         }
       } catch (erro) {
-        // o "Entrei" já foi dito, então o playerDestroy anuncia a saída (motivo BUSCA_FALHOU)
+        // o "Cheguei" já foi dito, então o playerDestroy anuncia a saída (motivo BUSCA_FALHOU)
         if(criadoAgora) await player.destroy(SAIDA.BUSCA_FALHOU).catch(console.error);
         throw erro; // o catch lá de baixo avisa o usuário
       }
@@ -384,7 +384,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       // o "Saí da call" pro servidor inteiro sai do playerDestroy (motivo COMANDO);
       // a resposta ao comando fica só pra quem pediu, senão o chat teria a frase duas vezes
       await player.destroy(SAIDA.COMANDO);
-      await interaction.reply({ content: 'Ok 👋', flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: 'Ok 🐝', flags: MessageFlags.Ephemeral });
     }
   } catch (erro) {
     // mesma regra do painel: ErroMusica mostra a mensagem dele, o resto vira mensagem genérica

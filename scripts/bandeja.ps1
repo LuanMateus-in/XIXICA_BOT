@@ -1,9 +1,9 @@
 ﻿# Ícone do XIXICA na bandeja do Windows (perto do relógio).
 # Liga o XIXICA sem janela e controla tudo pelo menu do ícone (clique nele):
 # Abrir painel, Ligar, Desligar, Ver logs e Fechar.
-#   - ícone colorido com bolinha verde: ligado;
+#   - ícone colorido com um favinho verde no canto: ligado;
 #   (o ícone é a foto do bot no Discord, gerada pelo npm run atalho; sem ela, scripts/xixica.ico)
-#   - bolinha amarela: ligando ou desligando;
+#   - favinho amarelo: ligando ou desligando;
 #   - ícone cinza: desligado.
 # Avisos importantes (pronto, erros, login do YouTube) aparecem como notificação.
 # Por baixo é o mesmo scripts/iniciar.js do XIXICA.bat, rodando com --bandeja.
@@ -294,7 +294,7 @@ public class XixicaBandeja : ApplicationContext
         itemFechar.Text = estado == Estado.Desligado ? "Fechar" : "Desligar e fechar";
     }
 
-    // o ícone em cinza (desligado) ou com uma bolinha de cor no canto (ligado / ligando)
+    // o ícone em cinza (desligado) ou com um favinho de cor no canto (ligado / ligando)
     static Icon Variante(Icon original, bool cinza, Color bolinha)
     {
         int t = original.Width;
@@ -323,10 +323,17 @@ public class XixicaBandeja : ApplicationContext
             }
             if (!bolinha.IsEmpty)
             {
-                float d = t * 0.5f;
-                RectangleF r = new RectangleF(t - d, t - d, d - 1, d - 1);
-                using (SolidBrush pincel = new SolidBrush(bolinha)) g.FillEllipse(pincel, r);
-                using (Pen borda = new Pen(Color.White, Math.Max(1f, t / 16f))) g.DrawEllipse(borda, r);
+                // um hexágono em pé (um favo de mel), como os do painel
+                float raio = t * 0.28f;
+                float cx = t - raio - 0.5f, cy = t - raio - 0.5f;
+                PointF[] favo = new PointF[6];
+                for (int i = 0; i < 6; i++)
+                {
+                    double angulo = Math.PI / 180 * (60 * i - 90);
+                    favo[i] = new PointF(cx + raio * (float)Math.Cos(angulo), cy + raio * (float)Math.Sin(angulo));
+                }
+                using (SolidBrush pincel = new SolidBrush(bolinha)) g.FillPolygon(pincel, favo);
+                using (Pen borda = new Pen(Color.White, Math.Max(1f, t / 16f))) g.DrawPolygon(borda, favo);
             }
         }
         return Icon.FromHandle(bmp.GetHicon());

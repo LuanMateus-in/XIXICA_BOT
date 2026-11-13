@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { exibirDuracao } from './formatar.js';
-import { IconeAdicionar, IconeBuscar, IconeCarregando, IconeMusica } from './Icones.jsx';
+import { Favo, IconeAbelha, IconeAdicionar, IconeBuscar, IconeCarregando } from './Icones.jsx';
 
 // a busca no YouTube pode demorar mais que as outras ações (e uma playlist grande, mais ainda)
 const TEMPO_LIMITE_BUSCA = 15000;
@@ -115,13 +115,13 @@ export default function Busca({ pedir, naCall, aoSucesso }) {
   );
 }
 
-// a capa de uma música, ou o ícone de música quando ela não tem imagem
+// a capa de uma música, ou a abelha quando ela não tem imagem
 function Capa({ src, className = '' }) {
   return src ? (
     <img className={`capa ${className}`} src={src} alt="" loading="lazy" />
   ) : (
     <div className={`capa capa-vazia ${className}`}>
-      <IconeMusica tamanho={18} />
+      <IconeAbelha tamanho={22} espessura={1.6} />
     </div>
   );
 }
@@ -139,15 +139,17 @@ function ListaResultados({ resultados, aoAdicionar, adicionando }) {
               {r.autor} · {exibirDuracao(r)}
             </span>
           </div>
+          {/* o "+" num favo contornado, que enche de mel ao passar o mouse */}
           <button
             type="button"
-            className="botao-icone botao-principal"
+            className="botao-icone botao-favo"
             onClick={() => aoAdicionar(i, r.id)}
             disabled={adicionando}
             aria-label={`Adicionar ${r.titulo} à fila`}
             title="Adicionar à fila"
           >
-            <IconeAdicionar tamanho={22} />
+            <Favo />
+            <IconeAdicionar tamanho={18} />
           </button>
         </li>
       ))}
