@@ -40,7 +40,8 @@ const soVertical = ({ transform }) => ({ ...transform, x: 0 });
 //   acoes:  aoRemover(posicao, uid), aoPular(uid), aoMover(de, para, uid), aoPausar(uid),
 //           aoContinuar(uid), aoPosicionar(uid, ms), aoEmbaralhar(), aoRepetir(modo).
 //           Vêm do App, que trata a resposta e os erros.
-export default function Fila({ estado, acoes }) {
+//   tema:   o tema especial da música atual, ou null (ver temas.js): troca o "Tocando agora"
+export default function Fila({ estado, acoes, tema }) {
   const { atual, proximas, pausado, repetir } = estado;
   const { aoRemover, aoPular, aoMover, aoPausar, aoContinuar, aoEmbaralhar, aoRepetir } = acoes;
   // Quem pode iniciar o arraste. Os listeners ficam só na alça (⠿), então:
@@ -69,7 +70,7 @@ export default function Fila({ estado, acoes }) {
     <>
       {atual && (
         <section className={pausado ? 'atual pausada' : 'atual'}>
-          <h2>{pausado ? 'Pausada' : 'Tocando agora'}</h2>
+          <h2>{pausado ? 'Pausada' : (tema?.textos?.tocandoAgora ?? 'Tocando agora')}</h2>
           <Disco capa={atual.capa} />
           <div className="atual-texto">
             <p className="titulo">{atual.titulo}</p>

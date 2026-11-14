@@ -174,6 +174,28 @@ O botão de repetir passa por três modos a cada clique: **desligado → a fila 
 
 > Depois de atualizar o projeto, rode `npm run deploy` de novo pros comandos novos aparecerem no Discord.
 
+### Temas especiais (o easter egg)
+
+Quando uma música específica toca, o painel de todo mundo muda de cara e volta ao normal quando ela acaba. É só visual: a fila e os botões continuam iguais. O projeto vem com um: toque **Shake It Bololô** (do canal AOM) e veja. 🔊
+
+Pra criar os seus (as piadas internas do seu servidor):
+1. Crie a pasta `temas` na pasta do projeto e copie o `temas.example.json` pra dentro dela com o nome `temas.json`. A pasta inteira fica fora do git, então as piadas e as imagens não vão pro GitHub, e o painel só mostra elas pra quem entrou com o Discord.
+2. Pra cada tema, diga **quando** ele liga, em `gatilho`:
+   - `ids`: o ID do vídeo do YouTube (o que vem depois de `v=` ou de `youtu.be/` no link);
+   - `palavras`: palavras do título (sem diferença de maiúscula e acento). Escolha palavras raras, senão outras músicas ligam o tema sem querer.
+3. E **como** ele fica (tudo opcional):
+   - `textos`: `titulo` (no lugar do "XIXICA" no topo), `tocandoAgora`, `faixa` (a faixa que rola no topo: uma frase ou uma lista delas, que passam uma depois da outra) e `aba` (o título da aba do navegador);
+   - `emojis`: os que caem no fundo;
+   - `fundo`: o nome de uma imagem (`.jpg`, `.png`, `.gif` ou `.webp`) que você colocou na mesma pasta `temas`;
+   - `cores`: os nomes estão no `painel/src/index.css`, como `--bg` e `--accent`.
+
+   O `estilo` por enquanto é só `"zoeira"`.
+4. Salve e recarregue o painel. Não precisa reiniciar o bot.
+
+Um tema seu que pega a mesma música de um tema do projeto **substitui** o do projeto. Dá pra ter a sua versão do Bololô, por exemplo.
+
+Quem pediu ao sistema pra reduzir animações vê só as cores e os textos, sem nada balançando.
+
 ## Problemas comuns
 
 **"Não consegui tocar ..." ou o YouTube recusando tudo.**
@@ -222,6 +244,7 @@ lavalink/             Lavalink.jar + application.yml (você coloca; ficam fora d
 dados/                criada sozinha: os logins do painel (fora do git; apagar = deslogar todo mundo)
 docs/
   SPOTIFY.md          guia pra ligar os links do Spotify (opcional)
+temas.example.json    modelo das piadas internas (copie como temas/temas.json; a pasta temas/ fica fora do git)
 ```
 
 ---

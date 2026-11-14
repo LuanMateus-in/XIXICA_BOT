@@ -1,3 +1,17 @@
+/* As cores da paleta registradas como cores "de verdade" (@property): assim o navegador sabe
+   misturar uma na outra, e quando um tema especial troca a paleta (temas.css), a página passa
+   de uma pra outra aos poucos em vez de trocar de uma vez. O valor inicial não importa: o
+   :root logo abaixo define todos. */
+@property --bg { syntax: '<color>'; inherits: true; initial-value: #f1e8d4; }
+@property --surface { syntax: '<color>'; inherits: true; initial-value: #f8f2e4; }
+@property --text { syntax: '<color>'; inherits: true; initial-value: #261c13; }
+@property --muted { syntax: '<color>'; inherits: true; initial-value: #76654f; }
+@property --border { syntax: '<color>'; inherits: true; initial-value: #cdbd9c; }
+@property --hover { syntax: '<color>'; inherits: true; initial-value: #e9dec5; }
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #9a5a0a; }
+@property --sobre-destaque { syntax: '<color>'; inherits: true; initial-value: #f8f2e4; }
+@property --grao { syntax: '<number>'; inherits: true; initial-value: 0.5; }
+
 /* Base do painel: cores, letras, papel e um "reset" leve. Os componentes ficam no App.css.
    A ideia vem da foto da XIXICA (uma gravura antiga): o painel é um impresso. Papel creme,
    tinta marrom-escura, mel como a segunda cor da impressão, filetes no lugar de cartões. */
@@ -33,6 +47,17 @@
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* a troca de paleta (tema especial, claro/escuro) acontece aos poucos */
+  transition:
+    --bg 0.8s ease, --surface 0.8s ease, --text 0.8s ease, --muted 0.8s ease,
+    --border 0.8s ease, --hover 0.8s ease, --accent 0.8s ease, --sobre-destaque 0.8s ease,
+    --grao 0.8s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
 }
 
 /* modo escuro automático, segue o sistema: o mesmo impresso, à luz de vela */

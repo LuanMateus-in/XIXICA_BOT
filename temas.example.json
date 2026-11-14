@@ -1,0 +1,23 @@
+{
+  "temas": [
+    {
+      "nome": "Exemplo: a música da piada do grupo",
+      "gatilho": {
+        "ids": ["COLE_AQUI_O_ID_DO_VIDEO"],
+        "palavras": ["uma palavra que só essa música tem no título"]
+      },
+      "estilo": "zoeira",
+      "textos": {
+        "titulo": "OLHA ELA",
+        "tocandoAgora": "🎺 OLHA ELA AÍ",
+        "faixa": ["primeira frase da piada", "segunda frase", "TERCEIRA 🎺😂"],
+        "aba": "🎺 XIXICA"
+      },
+      "emojis": ["🎺", "😂", "🔥"],
+      "fundo": "imagem-da-piada.jpg",
+      "cores": {
+        "--accent": "#d1166f"
+      }
+    }
+  ]
+}

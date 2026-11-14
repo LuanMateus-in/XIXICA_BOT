@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { arrayMove } from '@dnd-kit/sortable';
 import { socket } from './socket.js';
 import Busca from './Busca.jsx';
 import Fila from './Fila.jsx';
 import { IconeAbelha } from './Icones.jsx';
+import { ChuvaDeEmojis, FaixaDoTema, FundoDoTema } from './Tema.jsx';
+import { TEMAS_DO_PROJETO, acharTema, useAplicarTema, useTemaComSaida } from './temas.js';
 import './App.css';
+import './temas.css';
 
 // O estado que o bot manda, mais a hora em que chegou: a barra de progresso anda a partir dela
 // (o bot só manda a posição quando algo muda, não a cada segundo)
@@ -25,6 +28,20 @@ export default function App() {
   //   'aviso'   -> um acontecimento do bot pra todo mundo (neutro, ex.: "não consegui tocar X")
   const [mensagem, setMensagem] = useState(null);
   const timerMensagem = useRef(null);           // useRef: guarda o timer sem redesenhar a tela
+  // as piadas internas (temas.json do servidor, só depois do login); as do projeto estão no temas.js
+  const [temasPrivados, setTemasPrivados] = useState([]);
+
+  // Tema especial: a música atual é uma das "especiais"? Então o painel muda de cara até ela sair.
+  // As piadas internas vêm primeiro: se as duas listas pegarem a mesma música, vale a de vocês.
+  const tema = useMemo(
+    () => acharTema(fila?.atual, [...temasPrivados, ...TEMAS_DO_PROJETO]),
+    [fila?.atual, temasPrivados],
+  );
+  // pausada, o que sacode e o que cai param (a música especial continua sendo a atual)
+  // temaVisivel: o tema na tela, que fica mais um instante depois que a música sai (o fade de
+  // saída). As peças visuais usam ele; os textos usam o tema da música atual, que muda na hora.
+  const { temaVisivel, saindo } = useTemaComSaida(tema);
+  useAplicarTema(temaVisivel, Boolean(tema) && !fila?.pausado, saindo);
 
   // mostra por 4 segundos; uma mensagem nova substitui a anterior e reinicia a contagem
   function mostrarMensagem(texto, tipo) {
@@ -126,12 +143,17 @@ export default function App() {
     function aoReceberAviso(texto) {
       mostrarMensagem(texto, 'aviso');
     }
+    // as piadas internas do temas.json (o servidor manda logo depois de conectar)
+    function aoReceberTemas(lista) {
+      setTemasPrivados(Array.isArray(lista) ? lista : []);
+    }
 
     socket.on('connect', aoConectar);
     socket.on('disconnect', aoDesconectar);
     socket.on('connect_error', aoFalharConexao);
     socket.on('fila', aoReceberFila);
     socket.on('aviso', aoReceberAviso);
+    socket.on('temas', aoReceberTemas);
 
     // se o socket conectou antes deste efeito rodar, o 'connect' já passou e não vem de novo
     if (socket.connected) aoConectar();
@@ -144,6 +166,7 @@ export default function App() {
       socket.off('connect_error', aoFalharConexao);
       socket.off('fila', aoReceberFila);
       socket.off('aviso', aoReceberAviso);
+      socket.off('temas', aoReceberTemas);
     };
   }, []);
 
@@ -234,6 +257,7 @@ export default function App() {
     conteudo = (
       <Fila
         estado={fila}
+        tema={tema}
         acoes={{
           aoRemover, aoPular, aoMover, aoPausar, aoContinuar, aoPosicionar, aoEmbaralhar, aoRepetir,
         }}
@@ -242,44 +266,53 @@ export default function App() {
   }
 
   return (
-    <main className="painel">
-      <header className="topo">
-        <div className="marca">
-          {/* a foto do bot no Discord. Se não carregar (ex.: o bot ainda está ligando), some
-              em vez de mostrar o ícone de imagem quebrada */}
-          <img
-            className="avatar"
-            src="/icone.png"
-            alt=""
-            onError={(evento) => {
-              evento.currentTarget.hidden = true;
-            }}
-          />
-          <h1>XIXICA</h1>
-        </div>
-        {usuario && (
-          <div className="conta">
-            <span>{usuario.nome}</span>
-            {/* logout: o servidor apaga a sessão e o cookie, e volta pra cá */}
-            <a href="/auth/sair">Sair</a>
+    <>
+      {/* tema especial: a faixa no topo e os emojis no fundo, fora do <main> pra não mexer
+          nas colunas do painel */}
+      {temaVisivel && <FundoDoTema imagem={temaVisivel.fundo} />}
+      {temaVisivel && <FaixaDoTema texto={temaVisivel.textos?.faixa} />}
+      {temaVisivel && !fila?.pausado && <ChuvaDeEmojis emojis={temaVisivel.emojis} />}
+      <main className="painel">
+        <header className="topo">
+          <div className="marca">
+            {/* a foto do bot no Discord. Se não carregar (ex.: o bot ainda está ligando), some
+                em vez de mostrar o ícone de imagem quebrada */}
+            <img
+              className="avatar"
+              src="/icone.png"
+              alt=""
+              onError={(evento) => {
+                evento.currentTarget.hidden = true;
+              }}
+            />
+            {/* com um tema especial, o nome pode trocar (ex.: "BOLOLÔ") */}
+            {/* key: quando o nome muda, o h1 nasce de novo e entra com o 'surgir' (temas.css) */}
+            <h1 key={tema?.textos?.titulo ?? 'XIXICA'}>{tema?.textos?.titulo ?? 'XIXICA'}</h1>
           </div>
+          {usuario && (
+            <div className="conta">
+              <span>{usuario.nome}</span>
+              {/* logout: o servidor apaga a sessão e o cookie, e volta pra cá */}
+              <a href="/auth/sair">Sair</a>
+            </div>
+          )}
+        </header>
+        {/* erro: "alert" (o leitor de tela interrompe); sucesso e aviso: "status" (discreto) */}
+        {mensagem && (
+          <p
+            className={`mensagem mensagem-${mensagem.tipo}`}
+            role={mensagem.tipo === 'erro' ? 'alert' : 'status'}
+          >
+            {mensagem.texto}
+          </p>
         )}
-      </header>
-      {/* erro: "alert" (o leitor de tela interrompe); sucesso e aviso: "status" (discreto) */}
-      {mensagem && (
-        <p
-          className={`mensagem mensagem-${mensagem.tipo}`}
-          role={mensagem.tipo === 'erro' ? 'alert' : 'status'}
-        >
-          {mensagem.texto}
-        </p>
-      )}
-      {/* só com a fila carregada: ao reconectar o socket é novo e os resultados guardados
-          no servidor se perdem, então faz sentido a lista da busca sumir junto */}
-      {conectado && fila !== null && (
-        <Busca pedir={pedir} naCall={fila.naCall} aoSucesso={mostrarSucesso} />
-      )}
-      {conteudo}
-    </main>
+        {/* só com a fila carregada: ao reconectar o socket é novo e os resultados guardados
+            no servidor se perdem, então faz sentido a lista da busca sumir junto */}
+        {conectado && fila !== null && (
+          <Busca pedir={pedir} naCall={fila.naCall} aoSucesso={mostrarSucesso} />
+        )}
+        {conteudo}
+      </main>
+    </>
   );
 }

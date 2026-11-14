@@ -1,5 +1,5 @@
 import express from 'express';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,58 @@ const PORTA = process.env.PORT ?? 3000;
 // assim funciona não importa de qual pasta o bot foi iniciado
 const PASTA_PAINEL = fileURLToPath(new URL('../painel/dist', import.meta.url));
 
+// As piadas internas: temas especiais que só quem hospeda conhece (ver painel/src/temas.js e o
+// temas.example.json). Ficam na pasta temas/ da raiz do projeto, fora do git: o temas.json e as
+// imagens de fundo que ele usa.
+// PASTA_TEMAS: só pros testes usarem outra pasta.
+const PASTA_TEMAS = process.env.PASTA_TEMAS ?? fileURLToPath(new URL('../temas', import.meta.url));
+const ARQUIVO_TEMAS = `${PASTA_TEMAS}/temas.json`;
+const CAMPOS_TEXTO = ['titulo', 'tocandoAgora', 'aba'];
+// imagem de fundo: só um nome de arquivo simples, de imagem, dentro da pasta temas/
+const NOME_DE_IMAGEM = /^[\w.-]+\.(jpe?g|png|gif|webp)$/i;
+
+// Lê o temas.json a cada conexão (dá pra editar sem reiniciar o bot: é só recarregar o painel).
+// Confere o formato e joga fora o que estiver estranho: um erro no arquivo não derruba o painel,
+// no máximo aquele tema não aparece (e o motivo vai pro terminal).
+function lerTemasPrivados() {
+  if (!existsSync(ARQUIVO_TEMAS)) return [];
+  let lidos;
+  try {
+    lidos = JSON.parse(readFileSync(ARQUIVO_TEMAS, 'utf8')).temas;
+  } catch (erro) {
+    console.warn(`temas.json com erro (${erro.message}): os temas especiais dele ficam desligados`);
+    return [];
+  }
+  if (!Array.isArray(lidos)) return [];
+
+  const textoCurto = (valor) => (typeof valor === 'string' ? valor.slice(0, 200) : undefined);
+  const listaDeTextos = (valor) => (Array.isArray(valor) ? valor.filter((v) => typeof v === 'string').slice(0, 50) : []);
+  return lidos
+    .filter((tema) => tema && typeof tema === 'object')
+    .map((tema) => ({
+      nome: textoCurto(tema.nome),
+      gatilho: { ids: listaDeTextos(tema.gatilho?.ids), palavras: listaDeTextos(tema.gatilho?.palavras) },
+      estilo: textoCurto(tema.estilo) ?? 'zoeira',
+      textos: {
+        ...Object.fromEntries(CAMPOS_TEXTO.map((campo) => [campo, textoCurto(tema.textos?.[campo])]).filter(([, v]) => v)),
+        // a faixa do topo: uma frase, ou várias (passam uma depois da outra)
+        faixa: (Array.isArray(tema.textos?.faixa) ? tema.textos.faixa : [tema.textos?.faixa])
+          .map(textoCurto)
+          .filter(Boolean)
+          .slice(0, 20),
+      },
+      emojis: listaDeTextos(tema.emojis).slice(0, 12),
+      fundo: NOME_DE_IMAGEM.test(tema.fundo ?? '') ? tema.fundo : undefined,
+      // só variáveis de cor do painel ("--algo"), com valores simples (sem ";", "{" ou "}")
+      cores: Object.fromEntries(
+        Object.entries(tema.cores ?? {}).filter(
+          ([nome, valor]) => /^--[a-z0-9-]+$/i.test(nome) && typeof valor === 'string' && !/[;{}]/.test(valor),
+        ),
+      ),
+    }))
+    .filter((tema) => tema.gatilho.ids.length || tema.gatilho.palavras.length);
+}
+
 // localizarUsuario(userId) -> { guildId, nome } | null: vem do index.js (precisa do client do Discord)
 // fotoDoBot() -> endereço da foto de perfil do bot no Discord (ou null, antes de ele ficar online)
 export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
@@ -35,6 +87,17 @@ export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
     const foto = fotoDoBot();
     if (!foto) return res.sendStatus(404);
     res.redirect(foto);
+  });
+
+  // As imagens de fundo dos temas (pasta temas/). Como as piadas, só pra quem entrou com o
+  // Discord: quem só tem o link do painel não consegue ver.
+  app.get('/temas/:arquivo', (req, res) => {
+    const logado = validarSessao(lerCookie(req.headers.cookie, COOKIE_SESSAO));
+    if (!logado) return res.sendStatus(401);
+    if (!NOME_DE_IMAGEM.test(req.params.arquivo)) return res.sendStatus(404);
+    res.sendFile(req.params.arquivo, { root: PASTA_TEMAS }, (erro) => {
+      if (erro && !res.headersSent) res.sendStatus(404);
+    });
   });
 
   // o painel pronto: localhost:3000/ -> painel/dist/index.html
@@ -104,6 +167,8 @@ export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
     // entra direto na sala do seu servidor e já recebe o estado atual
     socket.join(socket.data.guildId);
     socket.emit('fila', montarEstado(socket.data.guildId));
+    // as piadas internas só vão pra quem passou pelo login (quem só tem o link não vê)
+    socket.emit('temas', lerTemasPrivados());
 
     // Registra uma ação vinda do painel. O front chama socket.emit(nome, dados, resposta)
     // e a "resposta" (acknowledgement) devolve só pra quem pediu:

@@ -1,0 +1,362 @@
+/* Estilos dos temas especiais (ver temas.js). Tudo aqui depende de <html data-tema="...">,
+   que o Tema.jsx põe só enquanto a música especial é a atual: sem ele, nada deste arquivo vale.
+   <html data-tema-tocando="sim|nao">: pausada, o que sacode e o que rola param. */
+
+/* ---------- peças comuns a qualquer tema ---------- */
+
+/* o painel por cima da chuva de emojis */
+:root[data-tema] .painel {
+  position: relative;
+  z-index: 1;
+}
+
+/* a faixa que rola no topo da página (como letreiro de TV) */
+.faixa-tema {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  padding: 8px 0;
+}
+
+.faixa-tema-trilho {
+  display: inline-flex;
+  white-space: pre;
+  animation: rolar-faixa 40s linear infinite;
+}
+
+/* as duas cópias do texto são iguais: andar metade = andar uma cópia, e a emenda não aparece */
+@keyframes rolar-faixa {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* os emojis caindo: atrás do painel, sem pegar clique */
+.chuva-tema {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.chuva-tema span {
+  position: absolute;
+  top: 0;
+  opacity: 0.85;
+  animation-name: cair;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes cair {
+  from {
+    transform: translateY(-12vh) rotate(0deg);
+  }
+  to {
+    transform: translateY(112vh) rotate(360deg);
+  }
+}
+
+:root[data-tema-tocando='nao'] .faixa-tema-trilho {
+  animation-play-state: paused;
+}
+
+/* Imagem de fundo (o "fundo" do tema, da pasta temas/; ver FundoDoTema): uma camada parada
+   atrás de tudo, que cobre a página inteira e esconde o fundo do estilo (o confete do "zoeira").
+   Aparece quase inteira: só um véu leve por cima, e quem garante a leitura são os blocos de
+   papel translúcido logo abaixo. */
+.fundo-tema {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: aparecer 0.9s ease-out backwards;
+  transition: opacity 0.6s ease;
+}
+
+/* "respirar": um zoom bem lento (25s pra ir, 25s pra voltar), quase imperceptível, só pra
+   imagem não ficar parada. Pausou a música, ela para no lugar. */
+.fundo-tema-imagem {
+  position: absolute;
+  inset: 0;
+  background: left center / cover no-repeat;
+  transform-origin: 30% 60%;
+  animation: respirar 25s ease-in-out infinite alternate;
+}
+
+.fundo-tema::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg) 18%, transparent);
+}
+
+:root[data-tema-tocando='nao'] .fundo-tema-imagem {
+  animation-play-state: paused;
+}
+
+@keyframes respirar {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.07) translate(1%, -1%);
+  }
+}
+
+/* ---------- entrar e sair com suavidade ----------
+   Entrar: cada peça aparece com uma animação curta (o "backwards" só segura o começo dela,
+   então depois a peça volta ao normal e a saída abaixo consegue agir).
+   Sair (data-tema-saindo, por 0,6s antes de o tema desligar; ver useTemaComSaida): a imagem,
+   a faixa e os emojis somem com fade. As cores voltam sozinhas, misturando (index.css). */
+
+.faixa-tema {
+  animation: faixa-descer 0.5s ease-out backwards;
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.chuva-tema {
+  animation: aparecer 1.2s ease-out backwards;
+  transition: opacity 0.5s ease;
+}
+
+:root[data-tema-saindo] .fundo-tema,
+:root[data-tema-saindo] .chuva-tema {
+  opacity: 0;
+}
+
+:root[data-tema-saindo] .faixa-tema {
+  opacity: 0;
+  transform: translateY(-100%);
+}
+
+/* o nome (XIXICA ↔ BOLOLÔ) "surge" quando troca: o h1 nasce de novo (key no App.jsx) */
+.painel h1 {
+  animation: surgir 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes faixa-descer {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+/* Com imagem de fundo, cada bloco de texto ganha um papel translúcido e embaçado atrás:
+   a imagem continua viva nas bordas e entre os blocos, e o texto fica legível em cima dela. */
+:root[data-tema][data-tema-fundo] .topo,
+:root[data-tema][data-tema-fundo] .atual,
+:root[data-tema][data-tema-fundo] .busca,
+:root[data-tema][data-tema-fundo] .fila {
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.45);
+}
+
+/* o disco gruda no topo da coluna; com o papel atrás, ele precisa de um respiro do topo */
+:root[data-tema][data-tema-fundo] .painel:has(> .atual) > .atual {
+  top: 20px;
+}
+
+/* o papel da fila só do tamanho da lista (sem isso, ele estica até a altura da coluna do
+   disco e cobre a imagem com um papel vazio) */
+:root[data-tema][data-tema-fundo] .painel > .fila {
+  align-self: start;
+}
+
+/* ---------- "zoeira": a internet brasileira dos anos 2000 ----------
+   Comic Sans, WordArt arco-íris, fundo amarelo com confete, letreiro verde e amarelo.
+   As cores vêm da miniatura do vídeo do Bololô (camisa verde, jaqueta azul, cabelo
+   rosa-choque, corrente de ouro), com o verde e o amarelo puxando pra bandeira. */
+
+:root[data-tema='zoeira'] {
+  --bg: #ffe14a;
+  --surface: #fff6c2;
+  --text: #10240f;
+  --muted: #2c5e2e;
+  --border: #1f9d55;
+  --hover: #fff0a0;
+  --accent: #d1166f;          /* rosa-choque */
+  --sobre-destaque: #ffffff;
+  --danger: #b5121b;
+  --ok: #116530;
+  --grao: 0;                   /* sem textura de papel: aqui é tudo chapado */
+  --comic: 'Comic Sans MS', 'Comic Neue', 'Chalkboard SE', 'Comic Sans', cursive;
+  --display: var(--comic);
+  --versalete: var(--comic);
+  --serif: var(--comic);
+  --sans: var(--comic);
+  font-family: var(--comic);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-tema='zoeira'] {
+    --bg: #0c3a1d;
+    --surface: #124a26;
+    --text: #fff4b0;
+    --muted: #b9e3a6;
+    --border: #2fbf6b;
+    --hover: #165a2e;
+    --accent: #ff4fa8;
+    --sobre-destaque: #1a0010;
+    --danger: #ff8a80;
+    --ok: #b6f09c;
+  }
+}
+
+/* confete: três camadas de bolinhas (rosa, azul, verde) em grades desencontradas */
+:root[data-tema='zoeira'] body {
+  background:
+    radial-gradient(circle, #e5197e 0 2.5px, transparent 3px) 0 0 / 46px 46px,
+    radial-gradient(circle, #1e6bff 0 2.5px, transparent 3px) 23px 23px / 46px 46px,
+    radial-gradient(circle, #00a650 0 2px, transparent 2.5px) 11px 30px / 46px 46px,
+    var(--bg);
+}
+
+/* o letreiro: verde-bandeira com letra amarela */
+:root[data-tema='zoeira'] .faixa-tema {
+  border-block: 3px solid #ffd400;
+  background: #00a650;
+  color: #ffd400;
+  font: 700 1.0625rem/1.2 var(--comic);
+  letter-spacing: 0.04em;
+  text-transform: uppercase; /* letreiro é tudo em caixa alta, escrevam como quiserem */
+  text-shadow: 2px 2px 0 #0a4d24;
+}
+
+/* XIXICA em WordArt: degradê arco-íris por dentro, contorno e sombra dura */
+:root[data-tema='zoeira'] .painel h1 {
+  font-family: var(--comic);
+  font-size: 2.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, #ff2e2e, #ff9f1c, #ffd400, #00a650, #1e6bff, #d1166f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.5px #111;
+  filter: drop-shadow(3px 3px 0 #111);
+}
+
+/* os rótulos ("TÁ TOCANDO O BOLOLÔ", "A seguir"): sem versalete, em negrito */
+:root[data-tema='zoeira'] .painel h2 {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+:root[data-tema='zoeira'] .atual h2 {
+  color: var(--accent);
+}
+
+:root[data-tema='zoeira'] .atual .titulo {
+  font-weight: 700;
+}
+
+/* o disco a 78 rotações */
+:root[data-tema='zoeira'] .disco {
+  animation-duration: 0.7s;
+}
+
+/* o braço da agulha vira corrente de ouro: elos claros e escuros alternados */
+:root[data-tema='zoeira'] .braco {
+  width: 5px;
+  background: repeating-linear-gradient(to bottom, #f6d365 0 5px, #a8790a 5px 8px);
+}
+
+:root[data-tema='zoeira'] .braco::before {
+  border-color: #a8790a;
+  background: #f6d365;
+  box-shadow: none;
+}
+
+:root[data-tema='zoeira'] .braco::after {
+  background: var(--accent);
+}
+
+/* ---------- sacudir ("shake it"): só o que é enfeite, nunca os botões nem a fila ---------- */
+
+/* o nome primeiro surge (troca XIXICA -> BOLOLÔ) e depois começa a sacudir */
+:root[data-tema='zoeira'][data-tema-tocando='sim'] .painel h1 {
+  animation:
+    surgir 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards,
+    sacudir 0.5s ease-in-out 0.5s infinite;
+}
+
+:root[data-tema='zoeira'][data-tema-tocando='sim'] .atual .titulo {
+  animation: sacudir 0.5s ease-in-out -0.25s infinite;
+}
+
+:root[data-tema='zoeira'][data-tema-tocando='sim'] .toca-discos {
+  animation: sacudir 0.6s ease-in-out infinite;
+}
+
+/* a abelha da barra rebola enquanto anda */
+:root[data-tema='zoeira'][data-tema-tocando='sim'] .progresso input::-webkit-slider-thumb {
+  animation: rebolar 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes sacudir {
+  0%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+
+@keyframes rebolar {
+  from {
+    transform: rotate(-18deg);
+  }
+  to {
+    transform: rotate(18deg);
+  }
+}
+
+@media (max-width: 520px) {
+  :root[data-tema='zoeira'] .painel h1 {
+    font-size: 1.9rem;
+  }
+}
+
+/* quem pediu ao sistema menos animação: o tema muda só as cores e os textos.
+   (Os seletores têm o mesmo peso dos que ligam o balanço lá em cima; como estes vêm depois,
+   ganham. Com um peso menor, o balanço continuaria.) */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-tema][data-tema-tocando] .painel h1,
+  :root[data-tema][data-tema-tocando] .atual .titulo,
+  :root[data-tema][data-tema-tocando] .toca-discos,
+  :root[data-tema][data-tema-tocando] .progresso input::-webkit-slider-thumb,
+  .painel h1,
+  .faixa-tema,
+  .faixa-tema-trilho,
+  .fundo-tema,
+  .fundo-tema-imagem {
+    animation: none;
+    transition: none;
+  }
+
+  .chuva-tema {
+    display: none;
+  }
+}
