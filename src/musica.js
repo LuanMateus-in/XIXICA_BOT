@@ -72,6 +72,16 @@ function conferirUid(track, uidEsperado) {
   }
 }
 
+// Link do Spotify: open.spotify.com/... (inclusive /intl-pt/...) ou spotify:playlist:...
+// Só funciona quando quem hospeda ligou o Spotify no Lavalink (plugin LavaSrc, opcional:
+// ver "Playlists do Spotify" no README). O Spotify só entrega a lista; o áudio vem do YouTube.
+const LINK_SPOTIFY = /^(https?:\/\/)?open\.spotify\.com\/|^spotify:/i;
+
+// o Lavalink deste player está com o Spotify ligado? (o LavaSrc registra a fonte "spotify")
+function spotifyLigado(player) {
+  return Boolean(player.node?.info?.sourceManagers?.includes('spotify'));
+}
+
 // Busca no YouTube (texto ou link). O Lavalink diz o que encontrou, e o retorno diz o tipo:
 //   { tipo: 'busca', tracks }       -> texto ou link de um vídeo: até MAX_RESULTADOS tracks
 //   { tipo: 'playlist', nome, capa, tracks, selecionada }
@@ -81,6 +91,13 @@ function conferirUid(track, uidEsperado) {
 // Sempre tracks da lib (não os resumos): quem chama decide o que fazer com elas.
 // requester: quem pediu (vira o "pedida por")
 export async function buscar(player, texto, requester) {
+  const doSpotify = LINK_SPOTIFY.test(texto);
+  // Sem o Spotify ligado, a lib recusaria o link com um erro técnico. A mensagem é pra quem
+  // está na call (não pra quem hospeda), então diz o que dá pra fazer agora.
+  if (doSpotify && !spotifyLigado(player)) {
+    throw new ErroMusica('Este XIXICA não está com o Spotify ligado. Busque pelo nome ou cole um link do YouTube');
+  }
+
   const resultado = await player.search({ query: texto, source: 'ytsearch' }, requester);
   // loadType: 'search' (achou), 'empty' (busca sem resultado) ou 'error' (o YouTube/Lavalink
   // falhou, ex.: bloqueio). São problemas diferentes: o 'error' vai pro terminal com o motivo,
@@ -92,6 +109,18 @@ export async function buscar(player, texto, requester) {
     const motivos = causeStackTrace.split(/\r?\n/).filter((linha) => /^Caused by:|failed:/.test(linha));
     console.error(`Busca falhou no Lavalink (${JSON.stringify(texto)}): ${message}`);
     if (motivos.length) console.error('  ' + motivos.join('\n  '));
+    if (doSpotify) {
+      // Playlist feita pelo próprio Spotify (Top Brasil, Daily Mix...): o erro diz isso com
+      // todas as letras, e o Spotify não deixa apps de terceiros lerem essas.
+      if (motivos.some((linha) => /generated playlists/i.test(linha))) {
+        throw new ErroMusica('Playlists feitas pelo próprio Spotify (como Top Brasil e Daily Mix) não funcionam. As criadas por pessoas, sim');
+      }
+      // O resto vem genérico ("Server responded with an error"): pode ser a playlist privada ou
+      // as chaves. Pra quem está na call, o que ela pode conferir; pra quem hospeda, a dica aqui.
+      console.error('  Se TODO link do Spotify falha: confira o clientId e o clientSecret no lavalink/application.yml');
+      console.error('  e se o dono do app do Spotify tem Premium (exigência do Spotify desde 2026).');
+      throw new ErroMusica('O Spotify recusou esse link. Se for uma playlist, confira se ela é pública');
+    }
     throw new ErroMusica('O YouTube recusou a busca, tente de novo daqui a pouco');
   }
   if (!resultado.tracks.length) throw new ErroMusica(`Não encontrei nada para "${texto}"`);

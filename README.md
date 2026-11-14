@@ -2,7 +2,7 @@
 
 Bot de música para Discord com um **painel web** onde todo mundo da call controla a fila.
 
-- `/tocar` com nome de música, link de vídeo ou link de playlist do YouTube
+- `/tocar` com nome de música, link de vídeo ou link de playlist do YouTube (e do Spotify, opcional: passo 8)
 - Painel no navegador (inclusive no celular):
   - busca com escolha do resultado;
   - fila que dá pra **arrastar** pra reordenar;
@@ -137,6 +137,16 @@ Sem isto, o painel (`http://localhost:3000`) só abre no computador do bot.
 
 O `npm run iniciar` liga o túnel junto, e o link que o bot manda no chat passa a funcionar pra qualquer um. Na primeira visita, o ngrok mostra uma página de aviso; é só clicar em **Visit Site**.
 
+### 8. (Opcional, experimental) Playlists do Spotify
+
+Liga a opção de colar links do Spotify (playlist, álbum ou música) no `/tocar` e no painel. O Spotify só entrega a **lista**; cada música é tocada **no YouTube**. Vem desligado: quem não fizer nada continua com o XIXICA igual.
+
+Em resumo: o dono do app precisa de **Spotify Premium**; você cria um app no painel de desenvolvedor do Spotify, cola o Client ID e o Client Secret no `lavalink/application.yml` e troca `spotify: false` por `spotify: true`. Playlists feitas pelo próprio Spotify (Top Brasil, Daily Mix...) não funcionam.
+
+**O passo a passo completo, o que funciona e o que não funciona, e os problemas comuns estão em [docs/SPOTIFY.md](docs/SPOTIFY.md).**
+
+> **Experimental:** pronto e testado do lado do XIXICA, mas ainda não testado com chaves de verdade (precisa de Premium). Se você testar, conte se funcionou.
+
 ---
 
 ## Usando
@@ -210,6 +220,8 @@ scripts/
   parar.js            desliga quando ficou rodando sem janela (Windows)
 lavalink/             Lavalink.jar + application.yml (você coloca; ficam fora do git)
 dados/                criada sozinha: os logins do painel (fora do git; apagar = deslogar todo mundo)
+docs/
+  SPOTIFY.md          guia pra ligar os links do Spotify (opcional)
 ```
 
 ---

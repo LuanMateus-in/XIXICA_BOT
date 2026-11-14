@@ -15,6 +15,11 @@ lavalink:
     # Quando sair uma versão nova (1.18.3+), volte pro formato "1.18.x" com snapshot: false
     - dependency: "dev.lavalink.youtube:youtube-plugin:2be8e542d3f6f178e048dca565892684c2e40177"
       snapshot: true
+    # Plugin LavaSrc: deixa colar links do Spotify (OPCIONAL e EXPERIMENTAL). Ele vem desligado:
+    # pra ligar, veja "plugins > lavasrc" no fim deste arquivo e "Playlists do Spotify" no README.
+    # Releases: https://github.com/topi314/LavaSrc/releases
+    - dependency: "com.github.topi314.lavasrc:lavasrc-plugin:4.8.3"
+      snapshot: false
 
   server:
     password: "TROQUE_POR_UMA_SENHA"   # igual ao LAVALINK_PASSWORD do .env
@@ -62,6 +67,27 @@ plugins:
       # Cole ele aqui (e tire o #) pra não precisar logar de novo toda vez.
       # O refresh token dá acesso à conta: não compartilhe.
       # refreshToken: "cole_aqui_o_refresh_token"
+
+  # ---------- (Opcional, experimental) Links do Spotify ----------
+  # O Spotify só entrega a lista das músicas; cada uma é procurada e tocada no YouTube.
+  # Pra ligar (passo a passo no README, "Playlists do Spotify"):
+  #   1. crie um app em https://developer.spotify.com/dashboard
+  #      (o Spotify exige que o DONO do app tenha Spotify Premium; quem só ouve não precisa);
+  #   2. cole o Client ID e o Client Secret abaixo;
+  #   3. troque "spotify: false" por "spotify: true" e ligue o XIXICA de novo.
+  # O Client Secret é segredo: este arquivo (application.yml) não vai pro git.
+  lavasrc:
+    providers: # onde procurar cada música do Spotify: primeiro pelo código da gravação (ISRC), depois pelo nome
+      - "ytsearch:\"%ISRC%\""
+      - "ytsearch:%QUERY%"
+    sources:
+      spotify: false
+    spotify:
+      clientId: "COLE_AQUI_O_CLIENT_ID"
+      clientSecret: "COLE_AQUI_O_CLIENT_SECRET"
+      countryCode: "BR"
+      playlistLoadLimit: 1 # páginas de 100 músicas; o XIXICA coloca até 100 por vez na fila
+      albumLoadLimit: 2    # páginas de 50 músicas
 
 logging:
   level:

@@ -40,7 +40,12 @@ client.lavalink = new LavalinkManager({
 // repassa TODOS os eventos crus do Discord pra lib (é aqui que vão as credenciais de voz)
 client.on('raw', (dados) => client.lavalink.sendRawData(dados));
 
-client.lavalink.nodeManager.on('connect', (node) => console.log(`Lavalink conectado (${node.id})`));
+// diz também se o Spotify (opcional, plugin LavaSrc) está ligado: quem hospeda vê na hora
+// se a configuração do lavalink/application.yml pegou
+client.lavalink.nodeManager.on('connect', (node) => {
+  const spotify = node.info?.sourceManagers?.includes('spotify') ? 'ligado' : 'desligado';
+  console.log(`Lavalink conectado (${node.id}) · links do Spotify: ${spotify}`);
+});
 client.lavalink.nodeManager.on('error', (node, erro) => console.error('Erro no Lavalink:', erro));
 
 // Painel (Express + Socket.IO) no mesmo processo. Dois jeitos de falar com quem está no painel:
