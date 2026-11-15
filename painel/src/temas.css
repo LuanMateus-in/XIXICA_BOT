@@ -162,7 +162,8 @@
 :root[data-tema][data-tema-fundo] .topo,
 :root[data-tema][data-tema-fundo] .atual,
 :root[data-tema][data-tema-fundo] .busca,
-:root[data-tema][data-tema-fundo] .fila {
+:root[data-tema][data-tema-fundo] .fila,
+:root[data-tema][data-tema-fundo] .painel > .modos {
   padding: 16px 20px;
   border-radius: 16px;
   background: color-mix(in srgb, var(--surface) 84%, transparent);

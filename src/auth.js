@@ -137,7 +137,8 @@ export function registrarRotasDeLogin(app) {
   app.get('/auth/eu', (req, res) => {
     const sessao = sessaoDoCookie(req.headers.cookie);
     if (!sessao) return res.status(401).json({ erro: 'Não está logado' });
-    res.json({ nome: sessao.nome });
+    // id: o painel usa pra saber quais músicas e votos são de quem está olhando
+    res.json({ id: sessao.userId, nome: sessao.nome });
   });
 
   // logout: apaga a sessão no servidor (o token deixa de valer) e o cookie no navegador

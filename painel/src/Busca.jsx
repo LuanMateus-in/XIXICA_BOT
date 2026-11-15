@@ -50,8 +50,12 @@ export default function Busca({ pedir, naCall, aoSucesso }) {
     return resposta;
   }
 
-  // um item da lista, ou o "só esta música" da playlist (que é o item 0 dessa busca)
-  const aoAdicionar = (indice, id) => enviar('adicionar', { indice, id });
+  // Um item da lista, ou o "só esta música" da playlist (que é o item 0 dessa busca).
+  // Com a fila justa a música nem sempre vai pro fim: o aviso diz onde ela entrou.
+  async function aoAdicionar(indice, id) {
+    const resposta = await enviar('adicionar', { indice, id });
+    if (resposta?.posicao > 0) aoSucesso(`Entrou na fila: ${resposta.posicao}ª`);
+  }
 
   async function aoAdicionarPlaylist() {
     const resposta = await enviar('adicionarPlaylist');
@@ -131,7 +135,8 @@ function ListaResultados({ resultados, aoAdicionar, adicionando }) {
   return (
     <ul className="resultados">
       {resultados.map((r, i) => (
-        <li key={`${r.id}-${i}`}>
+        // --i: a posição, pra cada resultado entrar um tiquinho depois do anterior (App.css)
+        <li key={`${r.id}-${i}`} style={{ '--i': i }}>
           <Capa src={r.capa} />
           <div className="info">
             <span className="titulo">{r.titulo}</span>

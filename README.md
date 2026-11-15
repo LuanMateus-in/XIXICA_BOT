@@ -9,10 +9,15 @@ Bot de música para Discord com um **painel web** onde todo mundo da call contro
   - pausar, pular e remover músicas;
   - barra de progresso que dá pra arrastar pra adiantar ou voltar a música;
   - embaralhar e repetir (a fila inteira ou só a música atual);
-  - importar playlists inteiras.
+  - importar playlists inteiras;
+  - **retrospectiva**: o que tocou na call, na semana ou desde sempre, as mais tocadas, quem mais pediu, e um botão pra pôr qualquer uma de volta na fila.
+- **Modos da call** (liga e desliga no painel ou com `/modo`):
+  - **fila justa**: as músicas se revezam entre quem pediu, em vez de quem importou uma playlist de 100 músicas tomar a call;
+  - **votação pra pular**: com 3 ou mais pessoas na call, pular precisa da maioria (quem pediu a música pula direto);
+  - **modo rádio**: quando a fila acaba, continua com músicas parecidas com a última, em vez de ficar em silêncio.
 - Login com Discord no painel: só quem está na call do bot consegue mexer, e cada música mostra quem pediu. O login vale por uma semana, mesmo que o bot reinicie
 - Tudo atualiza ao vivo pra todo mundo
-- Sai sozinho da call quando a fila acaba
+- Sai sozinho da call quando a fila acaba (10 minutos depois) ou quando fica sozinho (5 minutos depois)
 
 Este guia é para quem quer **rodar o próprio XIXICA** no próprio servidor do Discord.
 
@@ -85,7 +90,9 @@ O plugin do YouTube é baixado sozinho na primeira vez que o Lavalink liga.
 npm run deploy
 ```
 
-Com `GUILD_ID` no `.env`, os comandos aparecem na hora, só naquele servidor. Sem `GUILD_ID`, valem em todos os servidores do bot.
+Com `GUILD_ID` no `.env`, os comandos aparecem na hora, só naquele servidor. Sem `GUILD_ID`, valem em todos os servidores do bot (pode levar alguns minutos pra aparecerem).
+
+Daqui pra frente o bot faz isso sozinho: toda vez que liga, confere se a lista de comandos mudou (por exemplo, depois de atualizar o projeto) e só então manda de novo pro Discord.
 
 ### 6. Ligar
 
@@ -155,11 +162,14 @@ Em resumo: o dono do app precisa de **Spotify Premium**; você cria um app no pa
 |---|---|
 | `/tocar <busca ou link>` | Entra na sua call e toca. Com link de playlist, adiciona a playlist inteira (até 100 músicas) |
 | `/fila` | Mostra a música atual e as próximas |
-| `/pular` | Pula a música atual |
+| `/pular` | Pula a música atual. Com 3 ou mais pessoas na call, vira uma votação com um botão pros outros votarem |
 | `/pausar` e `/continuar` | Pausa e volta a tocar a música atual |
 | `/embaralhar` | Embaralha as próximas músicas |
 | `/repetir <modo>` | Repete a fila inteira, só a música atual, ou desliga o repetir |
 | `/remover <posição>` | Tira uma música da fila |
+| `/historico [período]` | A retrospectiva: esta call, os últimos 7 dias ou desde sempre |
+| `/modo [qual] [estado]` | Liga ou desliga a fila justa, a votação e o modo rádio. Sem opções, mostra como estão |
+| `/painel` | Manda o link do painel, só pra quem pediu |
 | `/sair` | Sai da call |
 
 No **painel**, quem estiver na call entra com o Discord e consegue:
@@ -168,11 +178,25 @@ No **painel**, quem estiver na call entra com o Discord e consegue:
 - pausar, pular, embaralhar e repetir (os botões embaixo da música atual);
 - arrastar a barra de progresso pra ir pra outro ponto da música;
 - arrastar a fila pela alça ⠿ pra mudar a ordem;
-- remover músicas.
+- remover músicas;
+- ligar e desligar os modos da call (as caixinhas embaixo da música atual);
+- abrir a **Retrospectiva** (no topo, ao lado do seu nome) e pôr de volta na fila qualquer música que já tocou.
+
+As suas músicas na fila ficam marcadas com um filete de mel na margem.
 
 O botão de repetir passa por três modos a cada clique: **desligado → a fila inteira → só esta música** (aceso quando ligado; com um "1" no ícone quando é só a música).
 
-> Depois de atualizar o projeto, rode `npm run deploy` de novo pros comandos novos aparecerem no Discord.
+### Os modos da call
+
+Valem pro servidor do Discord inteiro e ficam salvos de uma call pra outra (em `dados/preferencias.json`). Quem muda um modo muda pra todo mundo, e os outros recebem um aviso no painel dizendo quem foi. Com o bot tocando, só quem está na call pode mudar.
+
+- **Fila justa** (começa ligada). A fila reveza entre quem pediu: uma de cada pessoa por rodada, começando por quem ainda não tocou nada. Arrastar e embaralhar continuam valendo, mas só mudam a ordem das músicas *de cada pessoa*: arrastar a sua 3ª música pro topo faz dela a sua próxima, na sua vez. Com a fila cheia (300), a pessoa com mais músicas cede a última pra quem tem menos.
+- **Votação pra pular** (começa ligada). Com 1 ou 2 pessoas na call, pular é direto. Com 3 ou mais, cada pedido vira um voto e a música pula quando a maioria votou (3 pessoas: 2 votos; 4: 3; 5: 3). Quem pediu a música e as músicas da rádio pulam direto. Quem sai da call leva o voto junto.
+- **Modo rádio** (começa desligado). Quando a fila acaba e tem gente na call, o bot toca uma música parecida com a última (do "Mix" do YouTube), uma por vez: qualquer pedido entra na frente. Não repete o que tocou há pouco e pula lives e vídeos com mais de 12 minutos. Sem ninguém na call, a rádio não toca.
+
+### Retrospectiva
+
+Tudo o que toca fica anotado em `dados/historico.json` (as últimas 3000 músicas de cada servidor). Uma música só entra nas contas (mais tocadas, quem mais pediu, tempo de som) se tocou inteira, por 30 segundos ou por metade dela: as puladas no começo aparecem só na lista de recentes.
 
 ### Temas especiais (o easter egg)
 
@@ -196,6 +220,14 @@ Um tema seu que pega a mesma música de um tema do projeto **substitui** o do pr
 
 Quem pediu ao sistema pra reduzir animações vê só as cores e os textos, sem nada balançando.
 
+## Testes
+
+```
+npm test
+```
+
+Testa a fila, a fila justa, a votação, o histórico, a rádio, os eventos do player e os comandos do Discord, sem precisar do Discord, do Lavalink nem de internet (o player e o Discord são de mentira; a fila é a da lib de verdade). Os testes usam arquivos temporários: a pasta `dados/` não é tocada.
+
 ## Problemas comuns
 
 **"Não consegui tocar ..." ou o YouTube recusando tudo.**
@@ -215,6 +247,9 @@ O Windows costuma esconder ícones novos na setinha **^**. Dá pra arrastar o í
 **O atalho parou de funcionar depois que mudei a pasta de lugar, ou troquei a foto do bot e o ícone não mudou.**
 O atalho guarda o caminho da pasta e uma cópia da foto. Rode `npm run atalho` de novo (com o XIXICA fechado, pro ícone da bandeja mudar também).
 
+**Os comandos novos não aparecem no Discord.**
+O bot manda a lista sozinho ao ligar, e a janela mostra "Comandos atualizados no Discord". Se mostrar um erro, rode `npm run deploy` pra ver o motivo. Sem `GUILD_ID`, o Discord pode levar alguns minutos (ou pedir pra reabrir o app).
+
 **Comandos aparecendo duas vezes.**
 Acontece quando você usou o deploy com `GUILD_ID` e depois sem (ou o contrário). Com o `.env` no modo que você **não** quer mais, rode `npm run deploy -- --limpar` (apaga os comandos daquele modo). Depois volte o `.env` ao modo certo.
 
@@ -227,8 +262,15 @@ O `npm run iniciar` refaz o build do painel sozinho quando o código muda. Se vo
 
 ```
 src/
-  index.js            o bot: comandos do Discord e eventos do player
+  index.js            o bot: entrar e sair da call, quem está ouvindo, mensagens no chat
+  comandos.js         os slash commands: como aparecem no Discord e o que fazem
+  eventos.js          o que acontece quando uma música começa, termina ou a fila acaba
   musica.js           a lógica da fila (buscar, adicionar, pular, remover, mover)
+  fila-justa.js       o revezamento entre quem pediu
+  votacao.js          a votação pra pular
+  radio.js            o modo rádio
+  historico.js        o que tocou (a retrospectiva)
+  preferencias.js     os modos da call de cada servidor
   web.js              o servidor do painel (Express + Socket.IO)
   auth.js             o login com Discord (OAuth2)
   sessoes.js          as sessões de login (salvas em dados/, valem 1 semana)
@@ -241,7 +283,10 @@ scripts/
   xixica.ico          o ícone padrão (o atalho usa a foto do bot, quando tem)
   parar.js            desliga quando ficou rodando sem janela (Windows)
 lavalink/             Lavalink.jar + application.yml (você coloca; ficam fora do git)
-dados/                criada sozinha: os logins do painel (fora do git; apagar = deslogar todo mundo)
+dados/                criada sozinha, fora do git: os logins do painel (sessoes.json; apagar = deslogar
+                      todo mundo), os modos (preferencias.json), o histórico (historico.json) e o
+                      registro dos comandos enviados ao Discord (comandos.json)
+testes/               os testes (npm test)
 docs/
   SPOTIFY.md          guia pra ligar os links do Spotify (opcional)
 temas.example.json    modelo das piadas internas (copie como temas/temas.json; a pasta temas/ fica fora do git)

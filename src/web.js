@@ -6,9 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import {
   ErroMusica, MAX_POR_PLAYLIST, adicionar, adicionarVarias, buscar, conferirId, continuar,
-  embaralhar, listarFila, mensagemDeErro, mover, pausar, posicionar, pular, remover, repetir,
+  QUEM_RADIO, embaralhar, listarFila, mensagemDeErro, mover, pausar, posicionar, remover, repetir,
   resumirMusica,
 } from './musica.js';
+import { aplicarModo } from './eventos.js';
+import { PERIODOS, acharNoHistorico, resumirHistorico } from './historico.js';
+import { MODOS, lerModos } from './preferencias.js';
+import { estadoDaVotacao, pedirPulo } from './votacao.js';
 import { COOKIE_SESSAO, lerCookie, registrarRotasDeLogin } from './auth.js';
 import { validarSessao } from './sessoes.js';
 
@@ -16,7 +20,8 @@ const PORTA = process.env.PORT ?? 3000;
 
 // o build do React (npm run build dentro de painel/). Caminho absoluto a partir deste arquivo,
 // assim funciona não importa de qual pasta o bot foi iniciado
-const PASTA_PAINEL = fileURLToPath(new URL('../painel/dist', import.meta.url));
+// (PASTA_PAINEL no ambiente: só pros testes servirem um build de outra pasta)
+const PASTA_PAINEL = process.env.PASTA_PAINEL ?? fileURLToPath(new URL('../painel/dist', import.meta.url));
 
 // As piadas internas: temas especiais que só quem hospeda conhece (ver painel/src/temas.js e o
 // temas.example.json). Ficam na pasta temas/ da raiz do projeto, fora do git: o temas.json e as
@@ -70,9 +75,11 @@ function lerTemasPrivados() {
     .filter((tema) => tema.gatilho.ids.length || tema.gatilho.palavras.length);
 }
 
-// localizarUsuario(userId) -> { guildId, nome } | null: vem do index.js (precisa do client do Discord)
-// fotoDoBot() -> endereço da foto de perfil do bot no Discord (ou null, antes de ele ficar online)
-export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
+// O que depende do client do Discord vem pronto do index.js:
+//   localizarUsuario(userId) -> { guildId, nome } | null: em qual call do bot a pessoa está
+//   ouvintes(guildId)        -> ids de quem está na call do bot (sem bots)
+//   fotoDoBot()              -> endereço da foto de perfil do bot (ou null, antes de ele ficar online)
+export function iniciarServidor(lavalink, { localizarUsuario, ouvintes, fotoDoBot }) {
   const app = express();
   const servidor = createServer(app);
   // Sem CORS: a página e o socket vêm do MESMO endereço. Em produção o Express serve o build;
@@ -112,8 +119,21 @@ export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
   // painel não funciona) e "bot na call esperando os 10 minutos" (a busca funciona).
   function montarEstado(guildId) {
     const player = lavalink.getPlayer(guildId);
-    if (!player) return { naCall: false, atual: null, proximas: [], pausado: false, posicao: 0, repetir: 'off' };
-    return { naCall: true, ...listarFila(player) };
+    // os modos da call (fila justa, votação, rádio) valem mesmo com o bot fora da call
+    const modos = lerModos(guildId);
+    if (!player) {
+      return { naCall: false, atual: null, proximas: [], pausado: false, posicao: 0, repetir: 'off', modos, ouvintes: 0, votacao: null };
+    }
+    // ouvintes: quantas pessoas estão na call (o painel usa pra saber se pular vira votação);
+    // votacao: quem já votou pra pular a música atual e quantos votos precisa, ou null
+    const naCall = ouvintes(guildId);
+    return {
+      naCall: true,
+      ...listarFila(player),
+      modos,
+      ouvintes: naCall.length,
+      votacao: estadoDaVotacao(player, naCall),
+    };
   }
 
   // recusa a conexão com uma mensagem pro front e um motivo pra ele saber o que mostrar
@@ -197,6 +217,13 @@ export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
       const player = lavalink.getPlayer(socket.data.guildId);
       if (!player) throw new ErroMusica(semPlayer);
       return player;
+    }
+
+    // Fila cheia no modo justo: a música de quem tinha mais saiu pra dar a vaga (ver
+    // cederVaga). Todo mundo fica sabendo, principalmente o dono da música que saiu.
+    function avisarSeCedeu(musica) {
+      if (!musica.cedeu) return;
+      avisar(socket.data.guildId, `A fila estava cheia: "${musica.cedeu.titulo}" (de ${musica.cedeu.pedidoPor}) saiu pra dar a vez`);
     }
 
     // O painel não sabe em qual canal de voz entrar: quem coloca o bot na call é o Discord
@@ -286,10 +313,13 @@ export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
       // o idBusca já garante que é a mesma busca; o id confere o item (defesa extra, custa nada)
       conferirId(track, dados.id);
 
-      await adicionar(pegarPlayer(SEM_CALL), track);
+      const musica = await adicionar(pegarPlayer(SEM_CALL), track);
+      avisarSeCedeu(musica);
       // a lib não emite evento quando algo entra na fila: avisa todo mundo na mão
       // (se nada estava tocando, o trackStart logo em seguida avisa de novo, sem problema)
       notificar(socket.data.guildId);
+      // posicao: onde a música ficou (com a fila justa, não é no fim); 0 = já começou a tocar
+      return { posicao: musica.posicao };
     });
 
     // dados: { idBusca } -> devolve { adicionadas, total }
@@ -322,10 +352,17 @@ export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
     });
 
     // dados: { uid } -> uid da música atual que a pessoa está vendo
+    // Com mais de 2 pessoas na call, o pedido pode virar um voto (ver votacao.js).
+    // Devolve { pulou: true } ou { pulou: false, votos, necessarios }.
     acao('pular', async (dados) => {
       if (typeof dados?.uid !== 'string') throw new ErroMusica('Pedido inválido');
-      await pular(pegarPlayer(), dados.uid);
-      // sem notificar aqui: quem avisa é o trackStart (próxima música) ou o queueEnd (era a última)
+      const { guildId, userId } = socket.data;
+      const resultado = await pedirPulo(pegarPlayer(), userId, ouvintes(guildId), dados.uid);
+      // pulou: sem notificar aqui, quem avisa é o trackStart (próxima música) ou o queueEnd (era a última)
+      if (resultado.pulou) return { pulou: true };
+      // virou voto: todo mundo vê a contagem nova
+      notificar(guildId);
+      return { pulou: false, votos: resultado.votos, necessarios: resultado.necessarios };
     });
 
     // dados: { de, para, uid } -> posições na lista de próximas (começam em 0) e uid da entrada arrastada
@@ -337,10 +374,12 @@ export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
       ) {
         throw new ErroMusica('Pedido inválido');
       }
-      await mover(pegarPlayer(), dados.de, dados.para, dados.uid);
+      const { ajustada } = await mover(pegarPlayer(), dados.de, dados.para, dados.uid);
       // mover não gera evento na lib: avisa todo mundo na mão
       // (quem arrastou já mostrou a ordem nova antes, e este 'fila' só confirma)
       notificar(socket.data.guildId);
+      // ajustada: com a fila justa, a música foi pro lugar de quem pediu, não onde foi solta
+      return { ajustada };
     });
 
     // Daqui pra baixo, nenhuma ação gera evento que o bot escute: todas avisam na mão.
@@ -379,6 +418,53 @@ export function iniciarServidor(lavalink, localizarUsuario, fotoDoBot) {
     acao('repetir', async (dados) => {
       await repetir(pegarPlayer(), dados?.modo);
       notificar(socket.data.guildId);
+    });
+
+    // ---------- modos da call, retrospectiva ----------
+
+    // dados: { modo, ligado } -> liga ou desliga a fila justa, a votação ou a rádio (preferencias.js)
+    acao('modo', async (dados) => {
+      if (!Object.hasOwn(MODOS, dados?.modo ?? '') || typeof dados.ligado !== 'boolean') {
+        throw new ErroMusica('Pedido inválido');
+      }
+      const { guildId, usuario } = socket.data;
+      await aplicarModo(lavalink, guildId, dados.modo, dados.ligado, ouvintes(guildId));
+      // os modos mudam as regras da call pra todo mundo: os OUTROS ficam sabendo quem mudou
+      // (quem mudou já viu o botão virar)
+      socket.to(guildId).emit('aviso', `${usuario.username} ${dados.ligado ? 'ligou' : 'desligou'}: ${MODOS[dados.modo].nome}`);
+      notificar(guildId);
+    });
+
+    // dados: { periodo } -> 'call' (esta call), 'semana' ou 'tudo'. Devolve { resumo } (historico.js)
+    acao('historico', (dados) => {
+      const periodo = PERIODOS.includes(dados?.periodo) ? dados.periodo : 'call';
+      const { guildId } = socket.data;
+      // "esta call" = a sessão do player de agora (sem player: a última call que teve música)
+      const sessao = lavalink.getPlayer(guildId)?.getData('sessao');
+      return { resumo: resumirHistorico(guildId, { periodo, sessao, idRadio: QUEM_RADIO.id }) };
+    });
+
+    // dados: { id } -> o código de uma entrada do histórico. Busca a música de novo pelo link
+    // guardado e põe na fila, em nome de quem clicou. Devolve { titulo, posicao }.
+    acao('tocarDeNovo', async (dados) => {
+      if (typeof dados?.id !== 'string') throw new ErroMusica('Pedido inválido');
+      const entrada = acharNoHistorico(socket.data.guildId, dados.id);
+      if (!entrada?.musica.uri) throw new ErroMusica('Não achei essa música no histórico');
+      // é uma busca no YouTube como as outras: vale a mesma trava de uma por vez
+      if (socket.data.buscando) throw new ErroMusica('Espere a busca anterior terminar');
+
+      socket.data.buscando = true;
+      try {
+        const player = pegarPlayer(SEM_CALL);
+        const resultado = await buscar(player, entrada.musica.uri, socket.data.usuario);
+        const track = resultado.tipo === 'playlist' ? resultado.selecionada ?? resultado.tracks[0] : resultado.tracks[0];
+        const musica = await adicionar(player, track);
+        avisarSeCedeu(musica);
+        notificar(socket.data.guildId);
+        return { titulo: musica.titulo, posicao: musica.posicao };
+      } finally {
+        socket.data.buscando = false;
+      }
     });
   });
 

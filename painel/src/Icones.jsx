@@ -135,6 +135,48 @@ export function Favo({ className = 'favo' }) {
   );
 }
 
+// rádio antiga: a caixa, o alto-falante e a antena (o modo rádio e as músicas que ele escolhe)
+export function IconeRadio(props) {
+  return (
+    <Icone {...props}>
+      <rect x="3" y="9" width="18" height="12" rx="2" />
+      <path d="m7 9 10-5" />
+      <circle cx="9" cy="15" r="2.5" />
+      <path d="M15 13.5h2.5M15 16.5h2.5" />
+    </Icone>
+  );
+}
+
+// um relógio voltando no tempo (a retrospectiva)
+export function IconeRetrospectiva(props) {
+  return (
+    <Icone {...props}>
+      <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M12 7v5l3 2" />
+    </Icone>
+  );
+}
+
+// tocar de novo: uma seta voltando, com o "play" dentro
+export function IconeTocarDeNovo(props) {
+  return (
+    <Icone {...props}>
+      <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M10 9v6l5-3z" fill="currentColor" />
+    </Icone>
+  );
+}
+
+export function IconeFechar(props) {
+  return (
+    <Icone {...props}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Icone>
+  );
+}
+
 export function IconeCarregando(props) {
   return (
     <Icone {...props}>

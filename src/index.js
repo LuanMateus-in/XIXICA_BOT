@@ -1,13 +1,15 @@
-import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
+import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { LavalinkManager } from 'lavalink-client';
-import {
-  ErroMusica, MAX_FILA, MAX_POR_PLAYLIST, adicionar, adicionarVarias, buscar, continuar, embaralhar,
-  listarFila, mensagemDeErro, pausar, pular, remover, repetir,
-} from './musica.js';
+import { DEFINICOES, anotarComandos, comandosMudaram, criarComandos } from './comandos.js';
+import { ligarEventos } from './eventos.js';
+import { ErroMusica } from './musica.js';
+import { revisarVotacao } from './votacao.js';
 import { iniciarServidor } from './web.js';
 
 // quanto tempo o bot espera na call depois que a fila acaba
 const TEMPO_PARA_SAIR = 10 * 60 * 1000; // 10 minutos
+// quanto tempo o bot fica na call depois que todo mundo saiu (mesmo com música na fila)
+const TEMPO_SOZINHA = 5 * 60 * 1000; // 5 minutos
 
 // endereço do painel (o Express serve ele aqui); vai no "Cheguei em #canal"
 const PAINEL_URL = process.env.PAINEL_URL ?? 'http://localhost:3000';
@@ -48,27 +50,19 @@ client.lavalink.nodeManager.on('connect', (node) => {
 });
 client.lavalink.nodeManager.on('error', (node, erro) => console.error('Erro no Lavalink:', erro));
 
-// Painel (Express + Socket.IO) no mesmo processo. Dois jeitos de falar com quem está no painel:
-// - notificar(guildId): manda o ESTADO (a fila atual). Chamar sempre que a fila mudar E já
-//   estiver no estado final (ver os eventos abaixo).
-// - avisar(guildId, mensagem): manda um ACONTECIMENTO, que aparece e some (ex.: "não consegui tocar X").
-const { notificar, avisar } = iniciarServidor(
-  client.lavalink,
-  localizarUsuario,
-  () => client.user?.displayAvatarURL({ extension: 'png', size: 64 }) ?? null,
-);
+// ---------- Quem está na call ----------
+// Não precisa perguntar nada ao Discord: com o intent GuildVoiceStates o bot mantém em cache
+// quem está em qual canal de voz. O painel, a votação e a rádio recebem estas funções prontas,
+// sem importar este arquivo (mesmo truque do lavalink).
 
 // Onde a pessoa está ouvindo o bot: { guildId, nome } se ela estiver no canal de voz de algum
 // player, ou null. É a "autorização" do painel (o login só diz quem é; isto diz o que pode).
-// O web.js recebe esta função pronta, sem importar o index.js (mesmo truque do lavalink).
-// Não precisa perguntar nada ao Discord: com o intent GuildVoiceStates o bot mantém em cache
-// quem está em qual canal de voz.
 function localizarUsuario(userId) {
   for (const player of client.lavalink.players.values()) {
     const guild = client.guilds.cache.get(player.guildId);
     const estadoDeVoz = guild?.voiceStates.cache.get(userId);
     if (estadoDeVoz?.channelId && estadoDeVoz.channelId === player.voiceChannelId) {
-      // o nome usado NESTE servidor (apelido), igual ao do quemPediu no /tocar
+      // o nome usado NESTE servidor (apelido), igual ao do "pedida por" do /tocar
       const nome = estadoDeVoz.member?.displayName ?? null;
       return { guildId: player.guildId, nome };
     }
@@ -76,49 +70,67 @@ function localizarUsuario(userId) {
   return null;
 }
 
-// 3723000 -> "62:03" (mm:ss)
-function formatarDuracao(ms) {
-  const totalSegundos = Math.floor(ms / 1000);
-  const minutos = Math.floor(totalSegundos / 60);
-  const segundos = totalSegundos % 60;
-  return `${String(minutos).padStart(2, '0')}:${String(segundos).padStart(2, '0')}`;
+// Os ouvintes: ids das pessoas (sem contar bots, nem o próprio bot) no canal de voz do player
+// deste servidor. [] se o bot não estiver em call.
+function ouvintesDe(guildId) {
+  const player = client.lavalink.getPlayer(guildId);
+  const guild = client.guilds.cache.get(guildId);
+  if (!player || !guild) return [];
+  return [...guild.voiceStates.cache.values()]
+    .filter(
+      (estado) =>
+        estado.channelId === player.voiceChannelId && estado.id !== client.user.id && !estado.member?.user.bot,
+    )
+    .map((estado) => estado.id);
 }
 
-// duração de uma música do musica.js: numa live a duração não faz sentido
-function exibirDuracao(musica) {
-  return musica.aoVivo ? 'AO VIVO' : formatarDuracao(musica.duracao);
+// Painel (Express + Socket.IO) no mesmo processo. Dois jeitos de falar com quem está no painel:
+// - notificar(guildId): manda o ESTADO (a fila atual). Chamar sempre que a fila mudar E já
+//   estiver no estado final (ver o eventos.js).
+// - avisar(guildId, mensagem): manda um ACONTECIMENTO, que aparece e some (ex.: "não consegui tocar X").
+const { notificar, avisar } = iniciarServidor(client.lavalink, {
+  localizarUsuario,
+  ouvintes: ouvintesDe,
+  fotoDoBot: () => client.user?.displayAvatarURL({ extension: 'png', size: 64 }) ?? null,
+});
+
+// ---------- Entrar e sair da call ----------
+
+// Quem fica sabendo de quê:
+// - "tocando agora" e "não consegui tocar X": quem está ouvindo, e essas pessoas estão no painel
+//   (a fila já mostra a música atual; o erro vai como aviso pelo avisar);
+// - "cheguei" e "saí": o servidor inteiro, no chat.
+
+// manda uma mensagem no canal de texto em que o player foi criado
+// (devolve a Promise: quase ninguém espera, mas o desligar() precisa esperar a mensagem sair)
+function falarNoChat(player, mensagem) {
+  return client.channels.cache.get(player.textChannelId)?.send(mensagem).catch(console.error);
 }
 
-// corta textos longos: encurtar('Uma música com nome enorme', 10) -> 'Uma músic…'
-function encurtar(texto, max) {
-  return texto.length > max ? `${texto.slice(0, max - 1)}…` : texto;
-}
-
-// o que o /repetir responde (e o /fila mostra) pra cada modo
-const FRASES_REPETIR = {
-  off: '➡️ Sem repetir',
-  queue: '🔁 Repetindo a fila',
-  track: '🔂 Repetindo a música atual',
+// Todas as saídas da call passam pelo playerDestroy, então a mensagem de saída mora SÓ lá.
+// O player.destroy(motivo) aceita um texto nosso como motivo, e ele chega naquele evento:
+// cada caminho passa o seu, e lá se escolhe a frase.
+const SAIDA = {
+  INATIVIDADE: 'Xixica:Inatividade',         // a fila acabou e ninguém pôs nada em 10 minutos
+  SOZINHA: 'Xixica:Sozinha',                 // todo mundo saiu da call e ninguém voltou em 5 minutos
+  COMANDO: 'Xixica:Sair',                    // /sair
+  BUSCA_FALHOU: 'Xixica:BuscaFalhou',        // /tocar entrou na call mas a música não deu certo
+  NAO_CONECTOU: 'Xixica:NaoConectou',        // nem chegou a entrar (o "Cheguei" não foi dito)
+  DESLIGANDO: 'Xixica:Desligando',           // o bot está sendo desligado (ver desligar())
+};
+const FRASES_SAIDA = {
+  [SAIDA.INATIVIDADE]: 'A fila acabou, voltei pra colmeia 🐝',
+  [SAIDA.SOZINHA]: 'Fiquei sozinha na call, voltei pra colmeia 🐝',
+  [SAIDA.COMANDO]: 'Saí da call 🐝',
+  [SAIDA.BUSCA_FALHOU]: 'Saí da call',
+  [SAIDA.NAO_CONECTOU]: null, // não entrou, então não tem o que anunciar
+  [SAIDA.DESLIGANDO]: null,   // a frase é mandada pelo desligar(), que espera ela sair
 };
 
-// pega o player do servidor ou lança um erro com mensagem pro usuário
-function pegarPlayer(guildId) {
-  const player = client.lavalink.getPlayer(guildId);
-  if(!player) throw new ErroMusica('Não estou tocando nada');
-  return player;
-}
-
-// Quem pediu, no formato que o musica.js usa pro "pedida por".
-// displayName: o apelido no servidor (ou o nome global), o mesmo que aparece no Discord.
-// O mesmo formato vale pro /tocar e pra sessão do painel, então os dois mostram o mesmo nome.
-function quemPediu(interaction) {
-  return { id: interaction.user.id, username: interaction.member?.displayName ?? interaction.user.username };
-}
-
 // Garante um player na call de quem chamou o comando (/tocar).
-// Devolve { player, criadoAgora }: o /tocar usa o criadoAgora pra destruir o player se a busca falhar.
-// Lança ErroMusica se a pessoa não estiver em call ou se o bot estiver em OUTRA call
-// (não deixa ninguém mexer numa call em que não está).
+// Devolve { player, criadoAgora }: o /tocar usa o criadoAgora pra tirar o bot da call se a busca falhar.
+// Lança ErroMusica se a pessoa não estiver em call, se o bot estiver em OUTRA call
+// (não deixa ninguém mexer numa call em que não está) ou se o bot não puder entrar no canal.
 async function garantirPlayer(interaction) {
   const canal = interaction.member.voice.channel;
   if(!canal) throw new ErroMusica('Entre em um canal de voz primeiro');
@@ -130,6 +142,24 @@ async function garantirPlayer(interaction) {
       throw new ErroMusica(`Já estou em <#${existente.voiceChannelId}>, entre lá primeiro`);
     }
     return { player: existente, criadoAgora: false };
+  }
+
+  // Confere ANTES se dá pra entrar e falar no canal. Sem isto, quando falta permissão o
+  // Discord ignora o pedido de entrar sem dar erro nenhum: o bot diria "Cheguei", o painel
+  // mostraria a música tocando, e ninguém ouviria nada.
+  // (=== false de propósito: se o discord.js não souber responder, não bloqueia; e só confere
+  // quando o próprio bot está no cache de membros, que é de onde saem as permissões dele)
+  if(canal.guild.members.me){
+    if(canal.joinable === false){
+      throw new ErroMusica(
+        canal.full
+          ? `Não consigo entrar em <#${canal.id}>: o canal está cheio`
+          : `Não consigo entrar em <#${canal.id}>: me falta a permissão de Ver o canal ou de Conectar`,
+      );
+    }
+    if(canal.speakable === false){
+      throw new ErroMusica(`Não consigo tocar em <#${canal.id}>: me falta a permissão de Falar`);
+    }
   }
 
   const player = client.lavalink.createPlayer({
@@ -145,82 +175,98 @@ async function garantirPlayer(interaction) {
     await player.destroy(SAIDA.NAO_CONECTOU).catch(console.error);
     throw erro;
   }
-  // "entrei" interessa ao servidor inteiro: vai pro chat (o "saí" sai do playerDestroy).
+  // "cheguei" interessa ao servidor inteiro: vai pro chat (o "saí" sai do playerDestroy).
   // O link do painel pode ir público: sozinho ele não dá acesso a nada (precisa entrar com o
   // Discord E estar nesta call). <...> em volta evita o cartão de prévia do link no chat.
   falarNoChat(player, `🐝 Cheguei em <#${canal.id}> · painel: <${PAINEL_URL}>`);
   return { player, criadoAgora: true };
 }
 
-// ---------- Eventos do player: o bot falando sozinho ----------
+// Dois timers de "sair da call", um de cada tipo por servidor:
+// - inatividade: a fila acabou e nada voltou a tocar (o trackStart cancela);
+// - sozinha: não tem mais ninguém ouvindo (alguém entrar na call cancela).
+const timersInatividade = new Map();
+const timersSozinha = new Map();
 
-// Quem fica sabendo de quê:
-// - "tocando agora" e "não consegui tocar X": quem está ouvindo, e essas pessoas estão no painel
-//   (a fila já mostra a música atual; o erro vai como aviso pelo avisar);
-// - "entrei" e "saí": o servidor inteiro, no chat.
-
-// timers de "sair da call", um por servidor
-const timersSaida = new Map();
-
-// manda uma mensagem no canal de texto em que o player foi criado
-// (devolve a Promise: quase ninguém espera, mas o desligar() precisa esperar a mensagem sair)
-function falarNoChat(player, mensagem) {
-  return client.channels.cache.get(player.textChannelId)?.send(mensagem).catch(console.error);
+function cancelar(timers, guildId) {
+  clearTimeout(timers.get(guildId));
+  timers.delete(guildId);
 }
 
-client.lavalink.on('trackStart', (player) => {
-  // começou a tocar algo: cancela a saída agendada, se houver
-  clearTimeout(timersSaida.get(player.guildId));
-  timersSaida.delete(player.guildId);
+// Agenda a saída da call daqui a "tempo", se a situação continuar a mesma até lá.
+// aindaVale(player): confere na hora de sair (a situação pode ter mudado sem cancelar o timer).
+function agendarSaida(timers, player, tempo, motivo, aindaVale) {
+  cancelar(timers, player.guildId);
+  const timer = setTimeout(async () => {
+    timers.delete(player.guildId);
+    // confere se é o mesmo player (ninguém usou /sair nesse meio-tempo)
+    if(client.lavalink.getPlayer(player.guildId) !== player || !aindaVale(player)) return;
+    // a mensagem de saída sai do playerDestroy, escolhida pelo motivo
+    await player.destroy(motivo).catch(console.error);
+  }, tempo);
+  timers.set(player.guildId, timer);
+}
 
-  // aqui a música nova já é a queue.current: momento certo de atualizar o painel
-  // (sem "Tocando agora" no chat: quem está no painel já vê)
-  notificar(player.guildId);
+// A fila acabou de verdade (e a rádio não assumiu): sai se nada voltar a tocar em 10 minutos.
+// Se um dia algum comando criar um player SEM música, ele também precisa chamar isto:
+// o queueEnd nunca dispararia e o bot ficaria na call.
+function agendarSaidaPorInatividade(player) {
+  agendarSaida(timersInatividade, player, TEMPO_PARA_SAIR, SAIDA.INATIVIDADE,
+    (p) => !p.playing && !p.queue.current);
+}
+
+// Alguém entrou ou saiu do canal do bot: a votação pra pular e o "estou sozinha?" dependem
+// de quem está ouvindo.
+async function revisarCall(player) {
+  const ouvintes = ouvintesDe(player.guildId);
+
+  // Votação: quem saiu leva o voto, e a maioria muda. Se os votos de quem ficou bastam, pula
+  // (aí o trackStart avisa o painel); senão, só a contagem mudou.
+  const pulada = await revisarVotacao(player, ouvintes).catch(console.error);
+  if(!pulada) notificar(player.guildId);
+
+  // Sozinha: sem ninguém ouvindo, não faz sentido seguir tocando a fila inteira pra ninguém.
+  if(ouvintes.length === 0){
+    agendarSaida(timersSozinha, player, TEMPO_SOZINHA, SAIDA.SOZINHA,
+      (p) => ouvintesDe(p.guildId).length === 0);
+  } else {
+    cancelar(timersSozinha, player.guildId);
+  }
+}
+
+client.on(Events.VoiceStateUpdate, (antes, depois) => {
+  // só interessa entrar/sair/trocar de canal (mutar e ensurdecer também disparam este evento)
+  if(antes.channelId === depois.channelId) return;
+  const player = client.lavalink.getPlayer(depois.guild.id);
+  if(!player) return;
+  // ...e só se for no canal do bot (aqui a lib já atualizou o voiceChannelId, se moveram o bot)
+  if(antes.channelId !== player.voiceChannelId && depois.channelId !== player.voiceChannelId) return;
+  revisarCall(player).catch(console.error);
 });
 
-// a música não conseguiu tocar (ex.: o YouTube recusou o vídeo): vai pro painel, não pro chat
-client.lavalink.on('trackError', (player, track, payload) => {
-  console.error('Erro ao tocar:', track?.info?.title, payload.exception);
-  // (a lib segue sozinha pra próxima, se houver; o painel vê pela fila)
-  avisar(player.guildId, `Não consegui tocar "${track?.info?.title ?? 'a música'}"`);
+// ---------- Eventos do player ----------
+// A lógica que não depende do Discord (fila justa, histórico, rádio) está no eventos.js.
+// Aqui fica o que é do Discord: os timers de saída e as frases no chat.
+
+ligarEventos(client.lavalink, {
+  notificar,
+  avisar,
+  ouvintes: ouvintesDe,
+  aoFicarSemMusica: agendarSaidaPorInatividade,
 });
 
-client.lavalink.on('trackStuck', (player, track, payload) => {
-  console.error('Música travou:', track?.info?.title, payload);
-});
+// começou a tocar algo: cancela a saída por inatividade, se houver
+client.lavalink.on('trackStart', (player) => cancelar(timersInatividade, player.guildId));
 
-// logs pra investigar problemas: por que a música acabou, se a conexão de voz caiu, etc.
-// Sem notificar aqui: o trackEnd roda antes da próxima música virar a queue.current,
-// então o painel receberia um estado "pela metade". Quem avisa é o trackStart ou o queueEnd.
-client.lavalink.on('trackEnd', (player, track, payload) => {
-  console.log(`Música terminou: ${track?.info?.title} (motivo: ${payload.reason})`);
-});
 client.lavalink.on('playerSocketClosed', (player, payload) => {
   console.error(`Conexão de voz fechou: código ${payload.code}, motivo: ${payload.reason}`);
 });
-// Todas as saídas da call passam pelo playerDestroy, então a mensagem de saída mora SÓ aqui.
-// O player.destroy(motivo) aceita um texto nosso como motivo, e ele chega neste evento:
-// cada caminho passa o seu, e aqui se escolhe a frase.
-const SAIDA = {
-  INATIVIDADE: 'Xixica:Inatividade',         // a fila acabou e ninguém pôs nada em 10 minutos
-  COMANDO: 'Xixica:Sair',                    // /sair
-  BUSCA_FALHOU: 'Xixica:BuscaFalhou',        // /tocar entrou na call mas a música não deu certo
-  NAO_CONECTOU: 'Xixica:NaoConectou',        // nem chegou a entrar (o "Cheguei" não foi dito)
-  DESLIGANDO: 'Xixica:Desligando',           // o bot está sendo desligado (ver desligar())
-};
-const FRASES_SAIDA = {
-  [SAIDA.INATIVIDADE]: 'A fila acabou, voltei pra colmeia 🐝',
-  [SAIDA.COMANDO]: 'Saí da call 🐝',
-  [SAIDA.BUSCA_FALHOU]: 'Saí da call',
-  [SAIDA.NAO_CONECTOU]: null, // não entrou, então não tem o que anunciar
-  [SAIDA.DESLIGANDO]: null,   // a frase é mandada pelo desligar(), que espera ela sair
-};
 
 client.lavalink.on('playerDestroy', (player, motivo) => {
   console.log(`Player destruído (motivo: ${motivo})`);
-  // o player não existe mais (ex.: /sair): cancela a saída agendada, se houver
-  clearTimeout(timersSaida.get(player.guildId));
-  timersSaida.delete(player.guildId);
+  // o player não existe mais (ex.: /sair): cancela as saídas agendadas, se houver
+  cancelar(timersInatividade, player.guildId);
+  cancelar(timersSozinha, player.guildId);
   // a lib remove o player do manager ANTES de emitir este evento,
   // então o painel recebe { atual: null, proximas: [] } (bot fora da call)
   notificar(player.guildId);
@@ -231,183 +277,39 @@ client.lavalink.on('playerDestroy', (player, motivo) => {
   if(frase) falarNoChat(player, frase);
 });
 
-client.lavalink.on('queueEnd', (player) => {
-  // a lib já zerou a queue.current: o painel mostra a fila vazia
-  notificar(player.guildId);
-  agendarSaida(player);
+// ---------- Slash commands e botões ----------
+// O que cada comando faz está no comandos.js; aqui eles só recebem o que depende do Discord.
+
+const comandos = criarComandos({
+  lavalink: client.lavalink,
+  ping: () => client.ws.ping,
+  painelUrl: PAINEL_URL,
+  notificar,
+  avisar,
+  ouvintes: ouvintesDe,
+  garantirPlayer,
+  sairDaCall: (player, motivo) => player.destroy(motivo === 'comando' ? SAIDA.COMANDO : SAIDA.BUSCA_FALHOU),
 });
 
-// Agenda a saída da call daqui a TEMPO_PARA_SAIR, se nada voltar a tocar até lá
-// (o trackStart cancela). Chamada no queueEnd. Se um dia algum comando criar um player SEM
-// música, ele também precisa chamar isto: o queueEnd nunca dispararia e o bot ficaria na call.
-function agendarSaida(player) {
-  clearTimeout(timersSaida.get(player.guildId));
-
-  const timer = setTimeout(async () => {
-    timersSaida.delete(player.guildId);
-    // confere se é o mesmo player (ninguém usou /sair) e se continua sem tocar nada
-    if(client.lavalink.getPlayer(player.guildId) !== player) return;
-    if(player.playing || player.queue.current) return;
-
-    // a mensagem "A fila acabou, saí da call" sai do playerDestroy, escolhida pelo motivo
-    await player.destroy(SAIDA.INATIVIDADE).catch(console.error);
-  }, TEMPO_PARA_SAIR);
-
-  timersSaida.set(player.guildId, timer);
-}
+client.on(Events.InteractionCreate, (interaction) => comandos.tratar(interaction));
 
 client.once(Events.ClientReady, async (c) => {
   console.log(`Bot online como ${c.user.tag}`);
   await client.lavalink.init({ id: c.user.id, username: c.user.username });
-});
 
-// ---------- Slash commands: só recebem o comando e chamam o musica.js ----------
-
-client.on(Events.InteractionCreate, async (interaction) => {
+  // Comandos em dia: se a lista mudou desde a última vez que foi enviada ao Discord (ex.: o
+  // projeto foi atualizado), envia de novo. Com GUILD_ID no .env valem só naquele servidor;
+  // sem, em todos (igual ao "npm run deploy", que continua existindo).
+  // Se falhar, o bot segue funcionando com os comandos que o Discord já conhece.
   try {
-    if(!interaction.isChatInputCommand()) return;
-
-    if(interaction.commandName === 'ping'){
-      await interaction.reply(`Pong! Latência: ${client.ws.ping}ms`);
-    }
-
-    if(interaction.commandName === 'tocar'){
-      // Antes do deferReply: se a pessoa não estiver em call ou o bot estiver em outra,
-      // o erro sai como resposta ephemeral (pelo catch lá de baixo), visível só pra ela
-      const { player, criadoAgora } = await garantirPlayer(interaction);
-      const busca = interaction.options.getString('busca');
-
-      // a busca pode passar dos 3 segundos, então avisa o Discord que a resposta vem depois
-      await interaction.deferReply();
-
-      // Se o player acabou de ser criado e nada chegou a tocar, o queueEnd nunca dispara
-      // e o bot ficaria na call pra sempre. Nesses casos quem destrói o player é o próprio /tocar.
-      // No Discord não tem tela pra escolher, então o /tocar decide sozinho:
-      // - texto ou link de vídeo: o 1º resultado;
-      // - link de vídeo DENTRO de playlist (watch?v=X&list=Y, ex.: um "Mix"): só aquele vídeo.
-      //   Quem cola um link assim quase sempre queria a música, não as 25+ do mix;
-      // - link de playlist pura (playlist?list=Y): a playlist inteira, até MAX_POR_PLAYLIST.
-      // (No painel, a pessoa escolhe entre "só esta música" e "playlist inteira".)
-      let resposta;
-      try {
-        // buscar lança ErroMusica se não achar nada
-        const resultado = await buscar(player, busca, quemPediu(interaction));
-        if(resultado.tipo === 'playlist' && !resultado.selecionada){
-          const { adicionadas, total } = await adicionarVarias(player, resultado.tracks);
-          resposta = `🍯 Adicionadas ${adicionadas} músicas de **${resultado.nome}**` +
-            (adicionadas < total ? ` (de ${total}: o limite é ${MAX_POR_PLAYLIST} por vez e ${MAX_FILA} na fila)` : '');
-        } else {
-          const escolhida = resultado.tipo === 'playlist' ? resultado.selecionada : resultado.tracks[0];
-          const musica = await adicionar(player, escolhida);
-          resposta = `🍯 Adicionada: **${musica.titulo}** - ${musica.autor}`;
-        }
-      } catch (erro) {
-        // o "Cheguei" já foi dito, então o playerDestroy anuncia a saída (motivo BUSCA_FALHOU)
-        if(criadoAgora) await player.destroy(SAIDA.BUSCA_FALHOU).catch(console.error);
-        throw erro; // o catch lá de baixo avisa o usuário
-      }
-
-      // fora do try: se a resposta falhar, a música já está tocando e o bot não deve sair da call
-      // a lib não emite evento quando algo entra na fila: avisa o painel na mão
-      // (se nada estava tocando, o trackStart logo em seguida avisa de novo, sem problema)
-      notificar(interaction.guildId);
-      // o "Tocando agora" quem manda é o evento trackStart
-      await interaction.editReply(resposta);
-    }
-
-    if(interaction.commandName === 'pular'){
-      // sem notificar aqui: logo depois do skip a queue.current ainda é a música antiga.
-      // Quem avisa o painel é o trackStart (próxima música) ou o queueEnd (era a última).
-      const pulada = await pular(pegarPlayer(interaction.guildId));
-      await interaction.reply(`⏭️ Pulei: **${pulada.titulo}**`);
-    }
-
-    if(interaction.commandName === 'pausar'){
-      const musica = await pausar(pegarPlayer(interaction.guildId));
-      notificar(interaction.guildId);
-      await interaction.reply(`⏸️ Pausei: **${musica.titulo}**`);
-    }
-
-    if(interaction.commandName === 'continuar'){
-      const musica = await continuar(pegarPlayer(interaction.guildId));
-      notificar(interaction.guildId);
-      await interaction.reply(`▶️ Continuando: **${musica.titulo}**`);
-    }
-
-    if(interaction.commandName === 'embaralhar'){
-      const quantas = await embaralhar(pegarPlayer(interaction.guildId));
-      notificar(interaction.guildId);
-      await interaction.reply(`🔀 Embaralhei as ${quantas} músicas da fila`);
-    }
-
-    if(interaction.commandName === 'repetir'){
-      const modo = interaction.options.getString('modo');
-      await repetir(pegarPlayer(interaction.guildId), modo);
-      notificar(interaction.guildId);
-      await interaction.reply(FRASES_REPETIR[modo]);
-    }
-
-    if(interaction.commandName === 'fila'){
-      const { atual, proximas, pausado, repetir: modoRepetir } = listarFila(pegarPlayer(interaction.guildId));
-      if(!atual && proximas.length === 0){
-        await interaction.reply('A fila está vazia');
-        return;
-      }
-
-      const linhas = [];
-      if(atual){
-        linhas.push(`${pausado ? '⏸️ **Pausada:**' : '🎵 **Tocando agora:**'} ${encurtar(atual.titulo, 80)} - ${encurtar(atual.autor, 30)} \`${exibirDuracao(atual)}\``);
-      }
-      if(modoRepetir !== 'off') linhas.push(FRASES_REPETIR[modoRepetir]);
-      if(proximas.length > 0){
-        linhas.push('', '**Próximas:**');
-        // Limite de 2000 caracteres do Discord: no máximo 10 linhas, e cada parte da linha
-        // tem tamanho máximo (~150 caracteres por linha no pior caso, ~1700 no total)
-        proximas.slice(0, 10).forEach((musica, i) => {
-          linhas.push(`${i + 1}. ${encurtar(musica.titulo, 60)} - ${encurtar(musica.autor, 30)} \`${exibirDuracao(musica)}\` (pedida por ${encurtar(musica.pedidoPor, 32)})`);
-        });
-        if(proximas.length > 10){
-          linhas.push(`... e mais ${proximas.length - 10}`);
-        }
-      }
-
-      await interaction.reply(linhas.join('\n'));
-    }
-
-    if(interaction.commandName === 'remover'){
-      // pro usuário a fila começa em 1, no array começa em 0
-      const posicao = interaction.options.getInteger('posicao') - 1;
-      const removida = await remover(pegarPlayer(interaction.guildId), posicao);
-      // remover da fila não gera evento na lib: avisa o painel na mão
-      notificar(interaction.guildId);
-      await interaction.reply(`🗑️ Removi: **${removida.titulo}**`);
-    }
-
-    if(interaction.commandName === 'sair'){
-      const player = client.lavalink.getPlayer(interaction.guildId);
-      if(!player) throw new ErroMusica('Não estou em nenhuma call');
-      // o "Saí da call" pro servidor inteiro sai do playerDestroy (motivo COMANDO);
-      // a resposta ao comando fica só pra quem pediu, senão o chat teria a frase duas vezes
-      await player.destroy(SAIDA.COMANDO);
-      await interaction.reply({ content: 'Ok 🐝', flags: MessageFlags.Ephemeral });
+    const guildId = process.env.GUILD_ID || undefined;
+    if(comandosMudaram(c.user.id, guildId)){
+      await c.application.commands.set(DEFINICOES, guildId);
+      anotarComandos(c.user.id, guildId);
+      console.log(`Comandos atualizados no Discord (${guildId ? `servidor ${guildId}` : 'todos os servidores'})`);
     }
   } catch (erro) {
-    // mesma regra do painel: ErroMusica mostra a mensagem dele, o resto vira mensagem genérica
-    const mensagem = mensagemDeErro(erro);
-
-    // avisa o usuário, mas só se ainda não respondemos (responder duas vezes gera outro erro)
-    // o próprio aviso também pode falhar (ex.: interação expirou), então não deixa derrubar o bot
-    if(interaction.isRepliable() && !interaction.replied){
-      if(interaction.deferred){
-        // depois do deferReply só dá pra usar editReply (senão fica "pensando..." para sempre)
-        await interaction.editReply(mensagem).catch(console.error);
-      } else {
-        await interaction.reply({
-          content: mensagem,
-          flags: MessageFlags.Ephemeral,
-        }).catch(console.error);
-      }
-    }
+    console.error('Não consegui atualizar os comandos no Discord (rode "npm run deploy" pra ver o motivo):', erro.message);
   }
 });
 

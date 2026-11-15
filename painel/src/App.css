@@ -127,7 +127,7 @@ em {
 
 .conta {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 14px;
   min-width: 0;
   font-family: var(--versalete);
@@ -161,7 +161,12 @@ em {
   border-radius: var(--radius);
   background: transparent;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
+  transition:
+    background-color var(--rapido) var(--suave),
+    color var(--rapido) var(--suave),
+    border-color var(--rapido) var(--suave),
+    opacity var(--rapido) var(--suave),
+    transform 0.16s var(--suave);
 }
 
 .painel button:hover:not(:disabled) {
@@ -232,7 +237,11 @@ em {
   background: var(--surface);
   box-shadow: 4px 4px 0 currentColor; /* sombra "carimbada", dura, sem desfoque */
   font-size: 1rem;
-  animation: bilhete 0.18s ease-out;
+  animation: bilhete var(--medio) var(--suave);
+}
+
+.mensagem.saindo {
+  animation: bilhete-sair 0.3s ease-in forwards;
 }
 
 .mensagem-erro {
@@ -249,6 +258,13 @@ em {
 
 @keyframes bilhete {
   from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+
+@keyframes bilhete-sair {
+  to {
     opacity: 0;
     transform: translate(-50%, 8px);
   }
@@ -295,7 +311,7 @@ em {
   color: #fff;
   font-weight: 600;
   text-decoration: none;
-  transition: background-color 0.15s;
+  transition: background-color var(--rapido) var(--suave);
 }
 
 .botao-discord:hover {
@@ -595,7 +611,7 @@ em {
   border: none;
   background: var(--abelha) center / contain no-repeat;
   appearance: none;
-  transition: transform 0.12s;
+  transition: transform var(--rapido) var(--suave);
 }
 
 .progresso input::-moz-range-thumb {
@@ -658,7 +674,7 @@ em {
 .favo-anel,
 .favo-miolo {
   stroke-linejoin: round;
-  transition: fill 0.15s, stroke 0.15s;
+  transition: fill var(--rapido) var(--suave), stroke var(--rapido) var(--suave);
 }
 
 /* o ícone por cima do favo (o favo é absoluto e, sem isto, ficaria na frente) */
@@ -721,14 +737,16 @@ em {
 
 /* ---------- a seguir: a fila, como a lista de um programa impresso ---------- */
 
+/* o resumo vai pra linha de baixo quando não cabe (no celular, com o "revezando entre 3") */
 .fila-cabecalho {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 14px;
+  column-gap: 14px;
 }
 
 .fila-cabecalho h2 {
-  flex: 1;
+  flex: 1 0 auto;
 }
 
 /* "3 músicas · 11:42", na ponta do filete */
@@ -900,7 +918,7 @@ em {
   background: transparent;
   font-size: 1.125rem;
   outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color var(--rapido) var(--suave), box-shadow var(--rapido) var(--suave);
 }
 
 .campo-busca input:focus {
@@ -1076,6 +1094,552 @@ em {
   justify-content: flex-start;
 }
 
+/* ---------- quem pediu: o selo da rádio e as minhas músicas ---------- */
+
+/* "📻 da rádio": no lugar do "pedida por", em mel e versalete, como um carimbo */
+.selo-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--versalete);
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+/* as músicas de quem está olhando: um filete de mel na margem esquerda */
+.proximas li.minha {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* ---------- votação pra pular ---------- */
+
+/* "▮▮▯ Votação pra pular: 2 de 3": uma urna com uma cédula por voto que falta */
+.votacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  margin-top: 12px;
+  font-family: var(--versalete);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.votacao em {
+  font-family: var(--serif);
+  letter-spacing: 0;
+  color: var(--accent);
+}
+
+.votacao-urna {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.voto {
+  width: 8px;
+  height: 14px;
+  border: 1px solid var(--text);
+  transition: background-color var(--medio) var(--suave), border-color var(--medio) var(--suave);
+}
+
+.voto.cheio {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ---------- modos da call: caixinhas de marcar de formulário ---------- */
+
+/* dentro da coluna do disco (que é centralizada): volta pro texto alinhado à esquerda */
+.modos {
+  align-self: stretch;
+  text-align: left;
+}
+
+.atual .modos {
+  margin-top: 30px;
+}
+
+.modos ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.painel .modo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 4px;
+  border-color: transparent;
+  text-align: left;
+}
+
+/* a caixinha: vazia é só o contorno; marcada, enche de mel com um "✓" de papel */
+.modo-caixa {
+  position: relative;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  border: 1.5px solid var(--text);
+  border-radius: var(--radius);
+  transition: background-color var(--rapido) var(--suave), border-color var(--rapido) var(--suave);
+}
+
+.modo[aria-pressed='true'] .modo-caixa {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.modo[aria-pressed='true'] .modo-caixa::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--sobre-destaque);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  animation: marcar var(--rapido) var(--suave);
+}
+
+@keyframes marcar {
+  from {
+    opacity: 0;
+    transform: rotate(45deg) scale(0.4);
+  }
+}
+
+.modo-texto {
+  min-width: 0;
+}
+
+.modo-nome {
+  display: block;
+  font-weight: 600;
+}
+
+.modo-explicacao {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+/* ---------- retrospectiva ---------- */
+
+/* o botão do cabeçalho: discreto, só o relógio em tinta gasta (o nome aparece ao passar o mouse) */
+.painel .botao-retrospectiva {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  color: var(--muted);
+  align-self: center;
+}
+
+.painel .botao-retrospectiva:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent);
+}
+
+/* a janela: uma folha de caderno por cima do painel, com a sombra carimbada */
+.retrospectiva {
+  width: min(620px, calc(100vw - 32px));
+  max-height: min(86svh, 900px);
+  padding: 0;
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 6px 6px 0 var(--text);
+}
+
+.retrospectiva {
+  opacity: 0;
+  transform: translateY(14px) scale(0.985);
+  transition:
+    opacity var(--medio) var(--suave),
+    transform var(--medio) var(--suave),
+    overlay var(--medio) allow-discrete,
+    display var(--medio) allow-discrete;
+}
+
+.retrospectiva[open] {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .retrospectiva[open] {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+.retrospectiva::backdrop {
+  background: rgba(20, 14, 8, 0);
+  transition:
+    background-color var(--medio) var(--suave),
+    overlay var(--medio) allow-discrete,
+    display var(--medio) allow-discrete;
+}
+
+.retrospectiva[open]::backdrop {
+  background: rgba(20, 14, 8, 0.45);
+}
+
+@starting-style {
+  .retrospectiva[open]::backdrop {
+    background: rgba(20, 14, 8, 0);
+  }
+}
+
+/* trocando de período: os números velhos ficam esmaecidos até os novos chegarem
+   (em vez de piscar um "carregando" no meio) */
+.retrospectiva-conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  transition: opacity var(--medio) var(--suave);
+}
+
+.retrospectiva-conteudo.esperando {
+  opacity: 0.45;
+}
+
+.retrospectiva-caixa {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 24px 26px 30px;
+}
+
+.retrospectiva-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 3px double var(--text);
+}
+
+.retrospectiva h2 {
+  font-family: var(--display);
+  font-size: 1.75rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+
+/* rótulos das partes: versalete com filete, como os h2 do painel */
+.retrospectiva h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-family: var(--versalete);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.retrospectiva h3::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+/* os botões da janela (ela fica fora do .painel, então repete o básico dos botões dele) */
+.retrospectiva button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--rapido) var(--suave),
+    color var(--rapido) var(--suave),
+    opacity var(--rapido) var(--suave);
+}
+
+.retrospectiva button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.retrospectiva button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.retrospectiva .botao-icone {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-color: transparent;
+}
+
+/* as abas do período: uma régua com três casas; a escolhida, em tinta cheia */
+.periodos {
+  display: flex;
+}
+
+.periodos button {
+  flex: 1;
+  min-height: 40px;
+  font-family: var(--versalete);
+  letter-spacing: 0.06em;
+}
+
+.periodos button + button {
+  border-left: none;
+}
+
+.periodos button[aria-pressed='true'],
+.periodos button[aria-pressed='true']:hover {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.retrospectiva .carregando {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 40px 0;
+}
+
+/* "12 músicas ✦ 48 min de som" */
+.manchete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px 16px;
+  font-family: var(--display);
+  font-size: 1.25rem;
+  color: var(--muted);
+}
+
+.manchete strong {
+  font-size: 2.25rem;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.manchete-separador {
+  color: var(--accent);
+}
+
+.ranking,
+.recentes,
+.quem-pediu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ranking li,
+.recentes li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* o ranking é numerado em itálico de mel, como a fila */
+.ranking {
+  counter-reset: ranking;
+}
+
+.ranking li {
+  counter-increment: ranking;
+}
+
+.ranking li::before {
+  content: counter(ranking) '.';
+  flex-shrink: 0;
+  width: 1.4em;
+  text-align: right;
+  font-family: var(--display);
+  font-size: 1.125rem;
+  font-style: italic;
+  color: var(--accent);
+}
+
+.capinha {
+  width: 56px;
+}
+
+.vezes {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  color: var(--accent);
+}
+
+/* quem mais pediu: nome · filete de mel proporcional · números */
+.quem-pediu li {
+  display: grid;
+  grid-template-columns: minmax(0, 9em) 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 2px;
+}
+
+.quem-pediu-nome {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.quem-pediu-barra {
+  height: 6px;
+  background: var(--hover);
+}
+
+.quem-pediu-barra span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.quem-pediu-numeros {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* as puladas ficam em tinta gasta (não entraram nas contas) */
+.recentes li.pulada .titulo {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.retrospectiva .tocar-de-novo {
+  color: var(--muted);
+}
+
+.retrospectiva .tocar-de-novo:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/* ---------- entradas suaves ---------- */
+
+/* sobe um tiquinho e aparece */
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* só aparece: pra quem já usa o transform pra outra coisa (os itens arrastáveis da fila) */
+@keyframes aparecer-suave {
+  from {
+    opacity: 0;
+  }
+}
+
+/* resultados da busca, um depois do outro (o --i, a posição, vem do Busca.jsx) */
+.resultados li {
+  animation: entrar var(--medio) var(--suave) backwards;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+
+.playlist,
+.votacao,
+.vazio,
+.atual-texto {
+  animation: entrar var(--medio) var(--suave) backwards;
+}
+
+/* uma música nova na fila (as que já estavam não piscam: o React só cria a nova) */
+.proximas li {
+  animation: aparecer-suave var(--medio) var(--suave) backwards;
+}
+
+/* a capa nova no rótulo do disco */
+.disco-rotulo img {
+  animation: aparecer-suave 0.6s var(--suave) backwards;
+}
+
+/* passar o mouse nas linhas: o fundo chega devagar */
+.resultados li,
+.proximas li,
+.painel .remover {
+  transition:
+    background-color var(--rapido) var(--suave),
+    color var(--rapido) var(--suave),
+    opacity var(--rapido) var(--suave);
+}
+
+/* ---------- a cena de fim (a última música acabou) ---------- */
+
+/* Primeiro o braço sai de cima do disco e ele para (é a .pausada, que vem junto); um instante
+   depois, tudo desce um tiquinho e some. Quem entra em seguida é a tela de "nada tocando"
+   (com a animação "entrar" do .vazio). O tempo total é o DURACAO_DO_FIM do App.jsx. */
+/* (:is(...).encerrando pesa mais que o .painel > .atual de entrada, logo abaixo) */
+.painel > :is(.atual, .fila).encerrando {
+  pointer-events: none;
+  animation: sair-de-cena 0.6s ease-in 0.3s forwards;
+}
+
+@keyframes sair-de-cena {
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* os modos, quando aparecem sozinhos (sem música), entram junto com a tela vazia */
+.painel > .modos {
+  animation: entrar var(--medio) var(--suave) 0.06s backwards;
+}
+
+/* A primeira música começou: o disco e a fila entram suaves (as músicas seguintes não
+   repetem isto: as seções continuam na tela, só o conteúdo troca) */
+.painel > .atual,
+.painel > .fila {
+  animation: entrar var(--medio) var(--suave) backwards;
+}
+
+/* No computador, com e sem música o painel tem layouts diferentes (duas colunas ou uma).
+   Na troca, o cabeçalho e a busca mudam de lugar: em vez de pularem, eles reaparecem suaves
+   no lugar novo. Duas animações iguais com nomes diferentes porque o navegador só reinicia
+   uma animação quando o NOME muda. */
+@media (min-width: 920px) and (prefers-reduced-motion: no-preference) {
+  .painel:has(> .atual) > :is(.topo, .busca) {
+    animation: reposicionar-a var(--medio) var(--suave) backwards;
+  }
+
+  .painel:not(:has(> .atual)) > :is(.topo, .busca) {
+    animation: reposicionar-b var(--medio) var(--suave) backwards;
+  }
+}
+
+@keyframes reposicionar-a {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes reposicionar-b {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ---------- celular ---------- */
 
 @media (max-width: 520px) {
@@ -1113,6 +1677,14 @@ em {
   .painel .botao-buscar {
     min-width: 0;
   }
+
+  .retrospectiva-caixa {
+    padding: 18px 16px 24px;
+  }
+
+  .quem-pediu li {
+    grid-template-columns: minmax(0, 6em) 1fr auto;
+  }
 }
 
 /* ---------- acessibilidade ---------- */
@@ -1121,11 +1693,27 @@ em {
 @media (prefers-reduced-motion: reduce) {
   .disco,
   .girando,
-  .mensagem {
+  .mensagem,
+  .mensagem.saindo,
+  .resultados li,
+  .proximas li,
+  .playlist,
+  .votacao,
+  .vazio,
+  .atual-texto,
+  .disco-rotulo img,
+  .painel > :is(.atual, .fila).encerrando,
+  .painel > .modos,
+  .painel > .atual,
+  .painel > .fila,
+  .modo[aria-pressed='true'] .modo-caixa::after {
     animation: none;
   }
 
-  .braco {
+  .braco,
+  .retrospectiva,
+  .retrospectiva::backdrop,
+  .retrospectiva-conteudo {
     transition: none;
   }
 

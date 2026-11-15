@@ -2,6 +2,15 @@
 // Não sabe nada de Discord (nada de interaction.reply aqui): devolve dados ou lança erro,
 // e quem chamou (slash command ou, depois, o site) decide como responder.
 import { randomUUID } from 'node:crypto';
+import { cederVaga, donoDe, reorganizar } from './fila-justa.js';
+import { lerModos } from './preferencias.js';
+
+// o modo "fila justa" deste servidor está ligado? (as músicas se revezam entre quem pediu)
+const filaJusta = (player) => lerModos(player.guildId).filaJusta;
+
+// Quem "pede" as músicas do modo rádio (ver radio.js). Fica aqui porque o resumirMusica
+// precisa reconhecer essas músicas, e o radio.js importa deste arquivo (não o contrário).
+export const QUEM_RADIO = { id: 'radio', username: 'Rádio XIXICA' };
 
 // Erro "esperado", com mensagem pronta pra mostrar ao usuário (ex.: "a fila está vazia").
 // Erros de outro tipo são bugs ou falhas inesperadas.
@@ -39,6 +48,8 @@ export function resumirMusica(track) {
     duracao: track.info.duration, // em milissegundos (numa live vem um número enorme, sem sentido)
     aoVivo: track.info.isStream,  // transmissão ao vivo: mostrar "AO VIVO" no lugar da duração
     pedidoPor: track.requester?.username ?? 'desconhecido',
+    pedidoPorId: track.requester?.id ?? null, // pra saber de quem é cada música (fila justa, votação)
+    daRadio: track.requester?.id === QUEM_RADIO.id, // escolhida pelo modo rádio, não por alguém
   };
 }
 
@@ -66,7 +77,7 @@ export function conferirId(track, idEsperado, mensagem = 'Os resultados mudaram,
 // Para a fila (remover, pular, mover): confere qual ENTRADA é (uid). Com o uid, a mesma
 // música duas vezes na fila são entradas diferentes, então uma tela desatualizada nunca
 // mexe na cópia errada.
-function conferirUid(track, uidEsperado) {
+export function conferirUid(track, uidEsperado) {
   if (uidEsperado !== undefined && track.userData?.uid !== uidEsperado) {
     throw new ErroMusica('A fila mudou, tente de novo');
   }
@@ -164,13 +175,26 @@ async function tocarSeParado(player) {
 // Coloca uma música no fim da fila e, se nada estiver tocando, começa a tocar.
 // Devolve o resumo da entrada adicionada.
 export async function adicionar(player, track) {
+  const justa = filaJusta(player);
+  // Fila cheia. No modo justo, quem tem mais músicas cede a última pra quem tem menos
+  // (ver cederVaga); fora dele, ou se quem pede já é quem mais tem, não cabe mesmo.
+  let cedeu = null;
   if (player.queue.tracks.length >= MAX_FILA) {
-    throw new ErroMusica(`A fila está cheia (máximo de ${MAX_FILA} músicas)`);
+    if (justa) cedeu = await cederVaga(player, donoDe(track));
+    if (!cedeu) throw new ErroMusica(`A fila está cheia (máximo de ${MAX_FILA} músicas)`);
   }
   const entrada = criarEntrada(track);
   await player.queue.add(entrada);
+  // no modo justo a música não fica no fim: vai pro próximo lugar que é de quem pediu
+  if (justa) await reorganizar(player);
   await tocarSeParado(player);
-  return resumirMusica(entrada);
+  return {
+    ...resumirMusica(entrada),
+    // onde ela ficou na fila (começa em 1); 0 = não ficou na fila, já começou a tocar
+    posicao: player.queue.tracks.indexOf(entrada) + 1,
+    // a música que saiu pra dar a vaga (resumo), ou null
+    cedeu: cedeu && resumirMusica(cedeu),
+  };
 }
 
 // Coloca várias músicas (uma playlist) no fim da fila, de uma vez só.
@@ -183,6 +207,8 @@ export async function adicionarVarias(player, tracks) {
   const entradas = tracks.slice(0, Math.min(MAX_POR_PLAYLIST, espaco)).map(criarEntrada);
   // um queue.add com o array todo (a lib aceita): a fila muda uma vez só
   await player.queue.add(entradas);
+  // no modo justo, a playlist entra revezando com as músicas dos outros
+  if (filaJusta(player)) await reorganizar(player);
   await tocarSeParado(player);
   return { adicionadas: entradas.length, total: tracks.length };
 }
@@ -251,6 +277,8 @@ export async function embaralhar(player) {
     throw new ErroMusica('Precisa de pelo menos 2 músicas na fila pra embaralhar');
   }
   await player.queue.shuffle();
+  // no modo justo, o embaralhar sorteia a ordem das músicas de cada pessoa; o revezamento fica
+  if (filaJusta(player)) await reorganizar(player);
   return player.queue.tracks.length;
 }
 
@@ -313,5 +341,9 @@ export async function mover(player, de, para, uidEsperado) {
   // 2ª chamada: insere na posição nova, sem remover nada (amount = 0)
   await player.queue.splice(para, 0, track);
 
-  return resumirMusica(track);
+  // No modo justo, mover muda a ordem das músicas de quem pediu, mas o revezamento se mantém:
+  // a música vai pro lugar DA PESSOA mais perto de onde foi solta. ajustada = ela não ficou
+  // exatamente onde pediram (o painel explica isso pra quem arrastou).
+  if (filaJusta(player)) await reorganizar(player);
+  return { ...resumirMusica(track), ajustada: player.queue.tracks.indexOf(track) !== para };
 }

@@ -17,7 +17,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useEffect, useState } from 'react';
 import { exibirDuracao, formatarDuracao } from './formatar.js';
 import {
-  Favo, IconeAbelha, IconeArrastar, IconeEmbaralhar, IconePausar, IconePular, IconeRemover,
+  Favo, IconeAbelha, IconeArrastar, IconeEmbaralhar, IconePausar, IconePular, IconeRadio, IconeRemover,
   IconeRepetir, IconeTocar,
 } from './Icones.jsx';
 
@@ -36,14 +36,24 @@ const soVertical = ({ transform }) => ({ ...transform, x: 0 });
 // Mostra a música atual (com a barra de progresso e os controles) e a lista das próximas
 // (que dá pra reordenar arrastando).
 // Recebe os dados prontos por props: quem fala com o socket é o App.
-//   estado: o que o bot mandou (atual, proximas, pausado, posicao, repetir) + recebidoEm
-//   acoes:  aoRemover(posicao, uid), aoPular(uid), aoMover(de, para, uid), aoPausar(uid),
-//           aoContinuar(uid), aoPosicionar(uid, ms), aoEmbaralhar(), aoRepetir(modo).
-//           Vêm do App, que trata a resposta e os erros.
-//   tema:   o tema especial da música atual, ou null (ver temas.js): troca o "Tocando agora"
-export default function Fila({ estado, acoes, tema }) {
-  const { atual, proximas, pausado, repetir } = estado;
+//   estado:  o que o bot mandou (atual, proximas, pausado, posicao, repetir, modos, ouvintes,
+//            votacao) + recebidoEm
+//   acoes:   aoRemover(posicao, uid), aoPular(uid), aoMover(de, para, uid), aoPausar(uid),
+//            aoContinuar(uid), aoPosicionar(uid, ms), aoEmbaralhar(), aoRepetir(modo).
+//            Vêm do App, que trata a resposta e os erros.
+//   tema:    o tema especial da música atual, ou null (ver temas.js): troca o "Tocando agora"
+//   eu:      o id de quem está olhando (marca as músicas e o voto dela)
+//   lateral: o que vai embaixo dos controles, na coluna do disco (os modos da call)
+//   encerrando: a fila acabou e esta é a "cena de fim" (ver o App): o rótulo vira "Fim" e
+//            tudo some aos poucos, sem dar pra clicar em nada
+export default function Fila({ estado, acoes, tema, eu, lateral, encerrando = false }) {
+  const { atual, proximas, pausado, repetir, modos, ouvintes, votacao } = estado;
   const { aoRemover, aoPular, aoMover, aoPausar, aoContinuar, aoEmbaralhar, aoRepetir } = acoes;
+  // O "pular" desta pessoa vira um voto? A mesma regra do bot (votacao.js): votação ligada,
+  // 3 ou mais na call, e a música não é dela nem da rádio.
+  const pularViraVoto =
+    atual && modos?.votacao && ouvintes > 2 && !atual.daRadio && atual.pedidoPorId !== eu;
+  const jaVotei = Boolean(votacao?.votos.includes(eu));
   // Quem pode iniciar o arraste. Os listeners ficam só na alça (⠿), então:
   // - mouse: só começa depois de mover 5px (um clique simples na alça não vira arraste);
   // - toque: precisa segurar 150ms, senão o dedo deslizando é rolagem da página;
@@ -69,13 +79,17 @@ export default function Fila({ estado, acoes, tema }) {
   return (
     <>
       {atual && (
-        <section className={pausado ? 'atual pausada' : 'atual'}>
-          <h2>{pausado ? 'Pausada' : (tema?.textos?.tocandoAgora ?? 'Tocando agora')}</h2>
+        <section
+          className={['atual', pausado && 'pausada', encerrando && 'encerrando'].filter(Boolean).join(' ')}
+          inert={encerrando || undefined}
+        >
+          <h2>{encerrando ? 'Fim' : pausado ? 'Pausada' : (tema?.textos?.tocandoAgora ?? 'Tocando agora')}</h2>
           <Disco capa={atual.capa} />
-          <div className="atual-texto">
+          {/* key: a cada música nova o texto nasce de novo e entra suave (App.css) */}
+          <div className="atual-texto" key={atual.uid}>
             <p className="titulo">{atual.titulo}</p>
             <p className="detalhes">
-              <em>{atual.autor}</em> · pedida por {atual.pedidoPor}
+              <em>{atual.autor}</em> · <QuemPediu musica={atual} />
             </p>
           </div>
 
@@ -103,12 +117,14 @@ export default function Fila({ estado, acoes, tema }) {
               <Favo />
               {pausado ? <IconeTocar tamanho={24} /> : <IconePausar tamanho={24} />}
             </button>
+            {/* com a votação valendo, o mesmo botão vota (e fica marcado depois do voto) */}
             <button
               type="button"
-              className="botao-icone"
+              className={jaVotei ? 'botao-icone ligado' : 'botao-icone'}
               onClick={() => aoPular(atual.uid)}
-              aria-label="Pular música"
-              title="Pular música"
+              disabled={jaVotei}
+              aria-label={jaVotei ? 'Você já votou pra pular' : pularViraVoto ? 'Votar pra pular' : 'Pular música'}
+              title={jaVotei ? 'Você já votou pra pular' : pularViraVoto ? 'Votar pra pular' : 'Pular música'}
             >
               <IconePular />
             </button>
@@ -123,13 +139,28 @@ export default function Fila({ estado, acoes, tema }) {
               <IconeRepetir uma={repetir === 'track'} />
             </button>
           </div>
+
+          {/* a votação em andamento: todo mundo na call vê a contagem subir */}
+          {votacao && (
+            <p className="votacao" role="status">
+              <span className="votacao-urna" aria-hidden="true">
+                {Array.from({ length: votacao.necessarios }, (_, i) => (
+                  <span key={i} className={i < votacao.votos.length ? 'voto cheio' : 'voto'} />
+                ))}
+              </span>
+              Votação pra pular: {votacao.votos.length} de {votacao.necessarios}
+              {jaVotei && <em> · seu voto conta</em>}
+            </p>
+          )}
+
+          {lateral}
         </section>
       )}
 
-      <section className="fila">
+      <section className={encerrando ? 'fila encerrando' : 'fila'} inert={encerrando || undefined}>
         <div className="fila-cabecalho">
           <h2>A seguir</h2>
-          {proximas.length > 0 && <span className="resumo">{resumoDaFila(proximas)}</span>}
+          {proximas.length > 0 && <span className="resumo">{resumoDaFila(proximas, modos?.filaJusta)}</span>}
         </div>
         {proximas.length === 0 ? (
           <p className="aviso">Nada na fila</p>
@@ -149,7 +180,13 @@ export default function Fila({ estado, acoes, tema }) {
                 {proximas.map((musica, i) => (
                   // key = uid: cada ENTRADA da fila tem o seu, mesmo com a mesma música duas vezes.
                   // Com o índice, o React acharia que os itens trocaram de conteúdo ao arrastar.
-                  <ItemFila key={musica.uid} musica={musica} posicao={i} aoRemover={aoRemover} />
+                  <ItemFila
+                    key={musica.uid}
+                    musica={musica}
+                    posicao={i}
+                    minha={musica.pedidoPorId === eu}
+                    aoRemover={aoRemover}
+                  />
                 ))}
               </ol>
             </SortableContext>
@@ -160,12 +197,25 @@ export default function Fila({ estado, acoes, tema }) {
   );
 }
 
+// "pedida por Ana", ou o selo "da rádio" nas músicas que o modo rádio escolheu
+function QuemPediu({ musica }) {
+  if (!musica.daRadio) return <>pedida por {musica.pedidoPor}</>;
+  return (
+    <span className="selo-radio">
+      <IconeRadio tamanho={14} /> da rádio
+    </span>
+  );
+}
+
 // "3 músicas · 11:42": quantas faltam e quanto tempo dá (as ao vivo não têm duração e ficam
-// de fora da conta)
-function resumoDaFila(proximas) {
+// de fora da conta). Com a fila justa e mais de uma pessoa pedindo: "· revezando entre 3".
+function resumoDaFila(proximas, filaJusta) {
   const quantas = `${proximas.length} ${proximas.length === 1 ? 'música' : 'músicas'}`;
   const total = proximas.reduce((soma, musica) => soma + (musica.aoVivo ? 0 : musica.duracao), 0);
-  return total > 0 ? `${quantas} · ${formatarDuracao(total)}` : quantas;
+  const pessoas = new Set(proximas.map((musica) => musica.pedidoPorId)).size;
+  return [quantas, total > 0 && formatarDuracao(total), filaJusta && pessoas > 1 && `revezando entre ${pessoas}`]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 // O disco do "Tocando agora": a capa da música vira o rótulo do vinil. Ele gira enquanto toca
@@ -177,7 +227,8 @@ function Disco({ capa }) {
       <div className="disco">
         <div className="disco-rotulo">
           {/* sem capa: um rótulo de mel com a abelha, como um selo de gravadora */}
-          {capa ? <img src={capa} alt="" /> : <IconeAbelha tamanho={44} espessura={1.4} />}
+          {/* key: a capa nova aparece aos poucos em vez de trocar de uma vez */}
+          {capa ? <img key={capa} src={capa} alt="" /> : <IconeAbelha tamanho={44} espessura={1.4} />}
         </div>
       </div>
       {/* o reflexo da luz fica parado enquanto o disco gira por baixo */}
@@ -243,7 +294,8 @@ function BarraDeProgresso({ estado, aoPosicionar }) {
 
 // Uma música da lista de próximas. useSortable liga o item ao dnd-kit:
 // setNodeRef = o elemento que se move; setActivatorNodeRef + listeners = a alça que inicia o arraste.
-function ItemFila({ musica, posicao, aoRemover }) {
+// minha: quem está olhando pediu esta música (ganha uma marca de mel na margem)
+function ItemFila({ musica, posicao, minha, aoRemover }) {
   const {
     attributes,
     listeners,
@@ -261,7 +313,11 @@ function ItemFila({ musica, posicao, aoRemover }) {
   };
 
   return (
-    <li ref={setNodeRef} style={estilo} className={isDragging ? 'arrastando' : undefined}>
+    <li
+      ref={setNodeRef}
+      style={estilo}
+      className={[isDragging && 'arrastando', minha && 'minha'].filter(Boolean).join(' ') || undefined}
+    >
       {/* só a alça inicia o arraste: assim ele não briga com a lixeira nem com a rolagem */}
       <button
         type="button"
@@ -282,7 +338,7 @@ function ItemFila({ musica, posicao, aoRemover }) {
           <span className="duracao">{exibirDuracao(musica)}</span>
         </span>
         <span className="detalhes">
-          <em>{musica.autor}</em> · pedida por {musica.pedidoPor}
+          <em>{musica.autor}</em> · <QuemPediu musica={musica} />
         </span>
       </div>
       <button

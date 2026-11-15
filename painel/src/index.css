@@ -34,6 +34,12 @@
   --grao: 0.5;            /* força da textura do papel */
 
   --radius: 2px;          /* impresso tem canto reto; quase nada arredondado */
+
+  /* O movimento do painel inteiro: uma curva só (sai rápido e pousa devagar, sem tranco) e
+     duas velocidades. Tudo o que mexe usa estas três, pra nada parecer de outro lugar. */
+  --suave: cubic-bezier(0.22, 1, 0.36, 1);
+  --rapido: 0.22s;        /* respostas ao mouse: hover, clique, foco */
+  --medio: 0.42s;         /* coisas que entram e saem: avisos, listas, a janela */
   --display: 'IM Fell English', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --versalete: 'IM Fell English SC', 'IM Fell English', Georgia, serif;
   --serif: 'Crimson Pro', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
