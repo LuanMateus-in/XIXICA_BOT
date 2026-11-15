@@ -87,13 +87,23 @@ public class XixicaBandeja : ApplicationContext
         itemLogs.DropDownItems.Add("ngrok", null, delegate { AbrirLog("ngrok.log"); });
         itemLogs.DropDownItems.Add(new ToolStripSeparator());
         itemLogs.DropDownItems.Add("Abrir a pasta", null, delegate { Abrir(Path.Combine(raiz, "logs")); });
+        // abrem numa janela, porque mostram um relatório (e o atualizar faz perguntas)
+        ToolStripMenuItem itemConferir = new ToolStripMenuItem("Conferir instalação", null, delegate {
+            Janela("/c title Conferir o XIXICA & node scripts\\diagnostico.js & pause");
+        });
+        // atualizar precisa do XIXICA desligado: desliga com educação e fecha o ícone; o
+        // atualizador espera ele terminar e, no fim, oferece ligar de novo
+        ToolStripMenuItem itemAtualizar = new ToolStripMenuItem("Atualizar o XIXICA", null, delegate {
+            Janela("/c \"\"" + Path.Combine(raiz, "Atualizar XIXICA.bat") + "\"\"");
+            Desligar(true);
+        });
         itemFechar = new ToolStripMenuItem("Fechar", null, delegate { Desligar(true); });
 
         ContextMenuStrip menu = new ContextMenuStrip();
         menu.Items.AddRange(new ToolStripItem[] {
             itemEstado, new ToolStripSeparator(),
             itemPainel, itemLigar, itemDesligar, new ToolStripSeparator(),
-            itemLogs, new ToolStripSeparator(),
+            itemLogs, itemConferir, itemAtualizar, new ToolStripSeparator(),
             itemFechar });
 
         icone = new NotifyIcon();
@@ -361,6 +371,19 @@ public class XixicaBandeja : ApplicationContext
         try
         {
             ProcessStartInfo info = new ProcessStartInfo(alvo);
+            info.UseShellExecute = true;
+            Process.Start(info);
+        }
+        catch (Exception) { }
+    }
+
+    // abre uma janela do cmd na pasta do projeto, rodando o comando (argumentos do cmd.exe)
+    void Janela(string argumentos)
+    {
+        try
+        {
+            ProcessStartInfo info = new ProcessStartInfo("cmd.exe", argumentos);
+            info.WorkingDirectory = raiz;
             info.UseShellExecute = true;
             Process.Start(info);
         }

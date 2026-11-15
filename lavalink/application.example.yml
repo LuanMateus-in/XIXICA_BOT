@@ -1,6 +1,6 @@
 # Configuração do Lavalink (o programa que toca o áudio) para o XIXICA.
-# Copie este arquivo com o nome application.yml (nesta mesma pasta, junto do Lavalink.jar)
-# e troque a senha. O application.yml tem segredos e NÃO vai pro git.
+# O XIXICA cria o application.yml a partir deste arquivo sozinho (ao instalar ou ao ligar), já
+# com a senha do .env. O application.yml tem segredos e NÃO vai pro git.
 
 server:
   port: 2333            # porta onde o Lavalink escuta (o bot conecta aqui)
@@ -22,7 +22,7 @@ lavalink:
       snapshot: false
 
   server:
-    password: "TROQUE_POR_UMA_SENHA"   # igual ao LAVALINK_PASSWORD do .env
+    password: "TROQUE_POR_UMA_SENHA"   # o XIXICA troca pela LAVALINK_PASSWORD do .env sozinho
     sources:
       youtube: false      # fonte antiga e descontinuada; o plugin acima substitui
       soundcloud: true    # alternativa para testes se o YouTube falhar
@@ -63,9 +63,8 @@ plugins:
     # bloquear a conta usada por bots; não arrisque a sua conta principal.
     oauth:
       enabled: true
-      # Depois do primeiro login, o Lavalink mostra um refresh token no terminal.
-      # Cole ele aqui (e tire o #) pra não precisar logar de novo toda vez.
-      # O refresh token dá acesso à conta: não compartilhe.
+      # Depois do primeiro login, o XIXICA salva aqui o "refresh token" sozinho (a linha abaixo
+      # perde o #), e o login vale pras próximas vezes. Ele dá acesso à conta: não compartilhe.
       # refreshToken: "cole_aqui_o_refresh_token"
 
   # ---------- (Opcional, experimental) Links do Spotify ----------

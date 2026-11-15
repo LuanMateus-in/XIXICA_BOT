@@ -1,5 +1,6 @@
 // Liga o XIXICA inteiro com um comando só (ou dois cliques no XIXICA.bat):
-//   1. confere se já não está rodando;
+//   1. confere a instalação e conserta o que dá sozinho (dependências, Lavalink, senha), e
+//      confere se já não está rodando;
 //   2. gera o build do painel, se o código dele mudou;
 //   3. liga o Lavalink e espera ele ficar pronto;
 //   4. liga o bot;
@@ -12,13 +13,15 @@ import { spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { connect } from 'node:net';
 import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
+import {
+  ARQUIVO_JAR, ARQUIVO_YML, RAIZ, VERSAO_LAVALINK, baixarLavalink, criarYml, dependenciasEmDia, gerarSenha,
+  gravarEnv, gravarSenhaNoYml, rodarNpmInstall, salvarRefreshToken, senhaDoYml, tokenDaLinha,
+} from './comum.js';
 
-const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 // lê o .env (portas, endereços); o bot lê o mesmo arquivo sozinho
 if (!existsSync(RAIZ + '.env')) {
-  console.error('\x1b[31m[erro]\x1b[0m Falta o arquivo .env na pasta do projeto.');
-  console.error('       Copie o .env.example com o nome .env e preencha os valores (veja o README).');
+  console.error('\x1b[31m[erro]\x1b[0m Falta o arquivo .env na pasta do projeto: o XIXICA ainda não foi configurado.');
+  console.error('       Dê dois cliques no "Instalar XIXICA.bat" (ou rode npm run instalar): ele pergunta o que precisa.');
   process.exit(1);
 }
 process.loadEnvFile(RAIZ + '.env');
@@ -84,8 +87,13 @@ async function prepararPainel() {
   build.stderr.on('data', (d) => saida.push(d));
   const codigo = await new Promise((r) => build.on('exit', r));
   if (codigo !== 0) {
-    dizer('erro', 'O build do painel falhou. O bot vai ligar, mas o painel pode estar desatualizado:');
-    console.log(Buffer.concat(saida).toString());
+    // o motivo inteiro vai pro log (a bandeja não mostra a janela); na janela, as últimas linhas
+    const motivo = Buffer.concat(saida).toString();
+    logGeral?.write(motivo + '\n');
+    console.log(motivo.split(/\r?\n/).slice(-15).join('\n'));
+    dizer('erro', existsSync(indice)
+      ? 'O build do painel falhou: o painel vai abrir na versão anterior. Rode npm run diagnostico pra ver o motivo.'
+      : 'O build do painel falhou e não há versão anterior: o painel não vai abrir. Rode npm run diagnostico pra ver o motivo.');
   }
 }
 
@@ -125,8 +133,22 @@ function ligar(nome, comando, args, { cwd, mostrarLinha = () => true, logArquivo
 
 // O Lavalink escreve MUITA coisa. Na janela aparece só o que importa; o resto vai pro
 // logs/lavalink.log (pra investigar quando algo der errado com o YouTube).
+// (A linha com o refresh token do YouTube não aparece: o token é salvo sozinho, ver aoLigar.)
 function linhaImportanteDoLavalink(linha) {
+  if (tokenDaLinha(linha)) return false;
   return /ERROR|APPLICATION FAILED|OAUTH INTEGRATION|refresh token|failed:|Lavalink is ready/.test(linha);
+}
+
+// Depois do login do YouTube, o Lavalink escreve o "refresh token". Salvando ele no
+// application.yml, o login vale pras próximas vezes (antes, era preciso copiar e colar na mão).
+function guardarLoginDoYoutube(linha) {
+  const token = tokenDaLinha(linha);
+  if (!token) return;
+  if (salvarRefreshToken(token)) {
+    dizer('lavalink', 'Login do YouTube feito e salvo: não vai precisar logar de novo.');
+  } else {
+    dizer('erro', 'O YouTube devolveu o login, mas não achei a linha "refreshToken" no lavalink/application.yml pra salvar. O token está no logs/lavalink.log.');
+  }
 }
 
 async function ligarLavalink() {
@@ -143,6 +165,8 @@ async function ligarLavalink() {
     cwd: PASTA_LAVALINK,
     mostrarLinha: linhaImportanteDoLavalink,
     logArquivo: `${PASTA_LOGS}/lavalink.log`,
+    aoLigar: guardarLoginDoYoutube,
+    seNaoExistir: 'O Java não está instalado (o Lavalink precisa dele). Rode o "Instalar XIXICA.bat": ele instala.',
   });
   // espera a porta abrir (= pronto pra receber o bot), por até 1 minuto
   for (let i = 0; i < 120; i++) {
@@ -224,32 +248,60 @@ if (MODO_BANDEJA) {
 }
 
 // ---------- 1. começar ----------
-// Confere a instalação antes de ligar qualquer coisa, e diz o que fazer em vez de quebrar
-// com um erro técnico lá na frente. Devolve a lista de problemas (vazia = tudo certo).
+// Antes de ligar: conserta sozinho o que não precisa de ninguém pra decidir. É o que mais dava
+// errado em instalações novas e depois de atualizar o projeto.
+async function consertarInstalacao() {
+  // a senha do Lavalink: ninguém precisa digitar, só o bot e o Lavalink usam
+  if (!process.env.LAVALINK_PASSWORD) {
+    process.env.LAVALINK_PASSWORD = gerarSenha();
+    gravarEnv({ LAVALINK_PASSWORD: process.env.LAVALINK_PASSWORD });
+    dizer('xixica', 'Criei uma senha pro Lavalink no .env.');
+  }
+
+  // dependências faltando ou desatualizadas (ex.: atualizou o projeto e não rodou o npm install)
+  if (!dependenciasEmDia()) {
+    dizer('xixica', 'Instalando as dependências que faltam (npm install, leva um minuto)...');
+    const deuCerto = await rodarNpmInstall((linha) => logGeral?.write(linha + '\n'));
+    if (!deuCerto || !dependenciasEmDia()) {
+      dizer('erro', 'O npm install falhou (o motivo está no logs/xixica.log). Rode npm install na pasta do projeto pra ver o erro.');
+      return false;
+    }
+    dizer('xixica', 'Dependências instaladas.');
+  }
+
+  if (!LAVALINK_LOCAL) return true;
+  if (!existsSync(ARQUIVO_JAR)) {
+    dizer('lavalink', `Baixando o Lavalink ${VERSAO_LAVALINK} (uns 80 MB, só desta vez)...`);
+    try {
+      await baixarLavalink((porcentagem) => porcentagem >= 0 && porcentagem % 25 === 0 && dizer('lavalink', `${porcentagem}%`));
+    } catch (erro) {
+      dizer('erro', `Não consegui baixar o Lavalink (${erro.message}). Confira a internet e tente de novo.`);
+      return false;
+    }
+  }
+  if (!existsSync(ARQUIVO_YML)) {
+    criarYml(process.env.LAVALINK_PASSWORD);
+    dizer('lavalink', 'Criei o lavalink/application.yml.');
+  } else if (senhaDoYml() !== process.env.LAVALINK_PASSWORD) {
+    // senhas diferentes nos dois arquivos: o bot não conectaria. Vale a do .env.
+    gravarSenhaNoYml(process.env.LAVALINK_PASSWORD);
+    dizer('lavalink', 'A senha do lavalink/application.yml estava diferente da do .env: igualei as duas.');
+  }
+  return true;
+}
+
+// Confere o que não dá pra consertar sozinho, e diz o que fazer em vez de quebrar com um
+// erro técnico lá na frente. Devolve a lista de problemas (vazia = tudo certo).
 function conferirInstalacao() {
   const problemas = [];
-  const faltando = ['DISCORD_TOKEN', 'CLIENT_ID', 'LAVALINK_PASSWORD'].filter((nome) => !process.env[nome]);
-  if (faltando.length) problemas.push(`Faltam no .env: ${faltando.join(', ')}`);
-  if (!existsSync(`${PASTA_PAINEL}/node_modules`)) {
-    problemas.push('Faltam as dependências. Rode "npm install" na pasta do projeto.');
-  }
-  if (LAVALINK_LOCAL && !existsSync(`${PASTA_LAVALINK}/Lavalink.jar`)) {
-    problemas.push('Falta o lavalink/Lavalink.jar (download no README, passo do Lavalink).');
-  }
-  if (LAVALINK_LOCAL && !existsSync(`${PASTA_LAVALINK}/application.yml`)) {
-    problemas.push('Falta o lavalink/application.yml. Copie o lavalink/application.example.yml com esse nome e preencha.');
+  const faltando = ['DISCORD_TOKEN', 'CLIENT_ID'].filter((nome) => !process.env[nome]);
+  if (faltando.length) {
+    problemas.push(`Faltam no .env: ${faltando.join(', ')}. Rode o "Instalar XIXICA.bat" pra preencher.`);
   }
   return problemas;
 }
-const problemas = conferirInstalacao();
-if (problemas.length) {
-  for (const problema of problemas) dizer('erro', problema);
-  process.exit(1);
-}
-// não impede de ligar: só o login do painel fica desligado
-if (!process.env.DISCORD_CLIENT_SECRET) {
-  dizer('erro', 'Sem DISCORD_CLIENT_SECRET no .env: o bot liga, mas ninguém consegue entrar no painel.');
-}
+// Primeiro: já está rodando? (antes de abrir o log, que é o mesmo arquivo do XIXICA que já
+// está ligado, e antes de mexer em qualquer coisa da instalação)
 if (await portaEmUso(PORTA_PAINEL)) {
   dizer('erro', `O XIXICA já parece estar rodando (a porta ${PORTA_PAINEL} está em uso).`);
   dizer('erro', 'Feche a outra janela do XIXICA antes de abrir esta.');
@@ -258,6 +310,21 @@ if (await portaEmUso(PORTA_PAINEL)) {
 }
 mkdirSync(PASTA_LOGS, { recursive: true });
 logGeral = createWriteStream(`${PASTA_LOGS}/xixica.log`, { flags: 'w' });
+// sai depois de terminar de gravar o log (a bandeja manda clicar no aviso pra ver o log)
+async function sairComErro() {
+  await new Promise((pronto) => logGeral.end(pronto));
+  process.exit(1);
+}
+if (!(await consertarInstalacao())) await sairComErro();
+const problemas = conferirInstalacao();
+if (problemas.length) {
+  for (const problema of problemas) dizer('erro', problema);
+  await sairComErro();
+}
+// não impede de ligar: só o login do painel fica desligado
+if (!process.env.DISCORD_CLIENT_SECRET) {
+  dizer('erro', 'Sem DISCORD_CLIENT_SECRET no .env: o bot liga, mas ninguém consegue entrar no painel.');
+}
 await prepararPainel();
 await ligarLavalink();
 dizer('bot', 'Ligando...');

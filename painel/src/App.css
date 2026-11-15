@@ -318,6 +318,20 @@ em {
   background: #4752c4;
 }
 
+/* a mensagem técnica do erro (ErroDoPainel.jsx), pra quem hospeda saber o que foi */
+.erro-do-painel {
+  max-width: 100%;
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  text-align: left;
+  white-space: pre-wrap;
+  color: var(--danger);
+}
+
 /* ---------- texto das músicas (busca e fila) ---------- */
 
 /* min-width: 0 deixa o texto encolher e cortar com "…" em vez de empurrar os botões */

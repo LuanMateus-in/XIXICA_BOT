@@ -107,11 +107,31 @@ export function iniciarServidor(lavalink, { localizarUsuario, ouvintes, fotoDoBo
     });
   });
 
-  // o painel pronto: localhost:3000/ -> painel/dist/index.html
-  app.use(express.static(PASTA_PAINEL));
+  // O painel pronto: localhost:3000/ -> painel/dist/index.html.
+  // Cache: os arquivos de assets/ têm um código no nome que muda a cada build, então o navegador
+  // pode guardar pra sempre. O index.html não: ele diz QUAIS assets usar, e um index.html velho
+  // guardado apontaria pra arquivos que o build novo apagou (a página carregaria vazia).
+  app.use(
+    express.static(PASTA_PAINEL, {
+      setHeaders(res, caminho) {
+        if (caminho.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+        else if (/[\\/]assets[\\/]/.test(caminho)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    }),
+  );
   if (!existsSync(PASTA_PAINEL)) {
     console.warn('Painel sem build: rode "npm run build" dentro de painel/ (ou use o "npm run dev" dele)');
   }
+  // Sem build (ele falhou, ou nunca foi feito): uma página explicando, em vez do "Cannot GET /"
+  app.get('/', (_req, res) => {
+    res.status(503).type('html').send(
+      '<!doctype html><meta charset="utf-8"><title>XIXICA</title>' +
+        '<body style="font: 17px/1.5 Georgia, serif; max-width: 560px; margin: 80px auto; padding: 0 20px; text-align: center">' +
+        '<h1 style="font-weight: 400">O painel ainda não foi gerado</h1>' +
+        '<p>Quem hospeda o XIXICA: desligue e ligue de novo (o build do painel é feito ao ligar) ' +
+        'e veja se a janela mostra algum erro. Se continuar, rode <code>npm run diagnostico</code>.</p>',
+    );
+  });
 
   // Monta o que o painel precisa ver de um servidor do Discord.
   // Atenção: aqui NÃO pode lançar erro se não houver player, é um estado normal.

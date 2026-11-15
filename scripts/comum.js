@@ -1,0 +1,251 @@
+// Peças que os scripts de instalar, ligar, conferir e atualizar usam em comum:
+// ler e escrever o .env e o application.yml do Lavalink, baixar o Lavalink, conferir as
+// dependências e as versões do Node e do Java.
+// Nenhuma função daqui mostra segredos (token, senhas): no máximo diz se estão certos.
+import { spawn, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { createWriteStream, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+export const RAIZ = fileURLToPath(new URL('..', import.meta.url));
+// ARQUIVO_ENV no ambiente: só pros testes usarem outro arquivo
+export const ARQUIVO_ENV = process.env.ARQUIVO_ENV ?? RAIZ + '.env';
+export const PASTA_LAVALINK = RAIZ + 'lavalink';
+export const ARQUIVO_YML = `${PASTA_LAVALINK}/application.yml`;
+export const ARQUIVO_JAR = `${PASTA_LAVALINK}/Lavalink.jar`;
+// A versão do Lavalink que o projeto usa (a que foi testada). O instalador e o iniciar.js
+// baixam esta quando o Lavalink.jar não existe.
+export const VERSAO_LAVALINK = '4.2.2';
+export const LINK_LAVALINK = `https://github.com/lavalink-devs/Lavalink/releases/download/${VERSAO_LAVALINK}/Lavalink.jar`;
+export const NODE_MINIMO = 22;
+export const JAVA_MINIMO = 17;
+
+// ---------- cores no terminal ----------
+export const cor = {
+  verde: (t) => `\x1b[32m${t}\x1b[0m`,
+  amarelo: (t) => `\x1b[33m${t}\x1b[0m`,
+  vermelho: (t) => `\x1b[31m${t}\x1b[0m`,
+  ciano: (t) => `\x1b[36m${t}\x1b[0m`,
+  negrito: (t) => `\x1b[1m${t}\x1b[0m`,
+  apagado: (t) => `\x1b[2m${t}\x1b[0m`,
+};
+
+// ---------- .env ----------
+
+// Os valores do .env, sem mexer no process.env (o .env pode nem existir: devolve {}).
+// Mesmo formato que o Node lê: CHAVE=valor, uma por linha, # é comentário.
+export function lerEnv() {
+  if (!existsSync(ARQUIVO_ENV)) return {};
+  const valores = {};
+  for (const linha of readFileSync(ARQUIVO_ENV, 'utf8').split(/\r?\n/)) {
+    const achou = linha.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (achou) valores[achou[1]] = achou[2].replace(/^(["'])(.*)\1$/, '$2');
+  }
+  return valores;
+}
+
+// Grava valores no .env, mantendo o resto do arquivo (comentários, outras chaves).
+// Chave que já existe (mesmo comentada com "# CHAVE=") é trocada no lugar; senão vai pro fim.
+// Se o .env não existir, parte do .env.example (que explica cada campo).
+// Valor igual ao que já está lá: nem mexe no arquivo.
+export function gravarEnv(valores) {
+  const atuais = lerEnv();
+  const novos = Object.fromEntries(Object.entries(valores).filter(([chave, valor]) => atuais[chave] !== valor));
+  if (Object.keys(novos).length === 0) return;
+  let texto = existsSync(ARQUIVO_ENV)
+    ? readFileSync(ARQUIVO_ENV, 'utf8')
+    : existsSync(RAIZ + '.env.example') ? readFileSync(RAIZ + '.env.example', 'utf8') : '';
+  for (const [chave, valor] of Object.entries(novos)) {
+    const linha = `${chave}=${valor}`;
+    const regra = new RegExp(`^[ \\t]*#?[ \\t]*${chave}[ \\t]*=.*$`, 'm');
+    texto = regra.test(texto) ? texto.replace(regra, () => linha) : `${texto.replace(/\s*$/, '')}\n${linha}\n`;
+  }
+  writeFileSync(ARQUIVO_ENV, texto);
+}
+
+// uma senha aleatória (pro Lavalink: só o bot e o Lavalink precisam saber, ninguém digita)
+export const gerarSenha = () => randomBytes(18).toString('base64url');
+
+// ---------- application.yml do Lavalink ----------
+
+// a senha que está no application.yml (lavalink.server.password), ou null
+export function senhaDoYml() {
+  if (!existsSync(ARQUIVO_YML)) return null;
+  const achou = readFileSync(ARQUIVO_YML, 'utf8').match(/^\s*password:\s*["']?([^"'\n#]*?)["']?\s*(#.*)?$/m);
+  return achou ? achou[1] : null;
+}
+
+// troca a senha do application.yml (a primeira linha "password:", que é a do servidor)
+export function gravarSenhaNoYml(senha) {
+  const texto = readFileSync(ARQUIVO_YML, 'utf8');
+  writeFileSync(ARQUIVO_YML, texto.replace(/^(\s*password:\s*).*$/m, (_, inicio) => `${inicio}"${senha}"   # igual ao LAVALINK_PASSWORD do .env`));
+}
+
+// Cria o application.yml a partir do modelo, já com a senha.
+export function criarYml(senha) {
+  writeFileSync(ARQUIVO_YML, readFileSync(`${PASTA_LAVALINK}/application.example.yml`, 'utf8'));
+  gravarSenhaNoYml(senha);
+}
+
+// o login do YouTube já foi salvo no application.yml? (a linha refreshToken sem "#")
+export function temRefreshToken() {
+  return existsSync(ARQUIVO_YML) && /^\s*refreshToken:\s*["']?1\/\//m.test(readFileSync(ARQUIVO_YML, 'utf8'));
+}
+
+// Guarda o refresh token do YouTube no application.yml (na linha "refreshToken", tirando o "#").
+// Assim o login do YouTube só precisa ser feito uma vez. Devolve true se conseguiu.
+export function salvarRefreshToken(token) {
+  if (!existsSync(ARQUIVO_YML)) return false;
+  const texto = readFileSync(ARQUIVO_YML, 'utf8');
+  const regra = /^([ \t]*)#?[ \t]*refreshToken:.*$/m;
+  if (!regra.test(texto)) return false;
+  writeFileSync(ARQUIVO_YML, texto.replace(regra, (_, recuo) => `${recuo}refreshToken: "${token}"`));
+  return true;
+}
+
+// O Lavalink escreve o token assim, depois do login:
+// "OAUTH INTEGRATION: Token retrieved successfully. Store your refresh token as this can be reused. (1//...)"
+// Devolve o token, ou null se a linha não é essa.
+export function tokenDaLinha(linha) {
+  return linha.match(/refresh token[^(]*\((1\/\/[^)\s]+)\)/i)?.[1] ?? null;
+}
+
+// ---------- baixar o Lavalink ----------
+
+// Baixa o Lavalink.jar (uns 80 MB) do GitHub do Lavalink. aoAndar(porcentagem) mostra o progresso.
+// Baixa num arquivo .parte e só troca no fim: um download interrompido não deixa um .jar quebrado.
+export async function baixarLavalink(aoAndar = () => {}) {
+  const resposta = await fetch(LINK_LAVALINK);
+  if (!resposta.ok) throw new Error(`o GitHub respondeu ${resposta.status}`);
+  const total = Number(resposta.headers.get('content-length')) || 0;
+  const parte = `${ARQUIVO_JAR}.parte`;
+  const arquivo = createWriteStream(parte);
+  let baixado = 0;
+  let ultimo = -1;
+  try {
+    for await (const pedaco of resposta.body) {
+      baixado += pedaco.length;
+      if (!arquivo.write(pedaco)) await new Promise((r) => arquivo.once('drain', r));
+      const porcentagem = total ? Math.floor((baixado / total) * 10) * 10 : -1;
+      if (porcentagem !== ultimo) {
+        ultimo = porcentagem;
+        aoAndar(porcentagem);
+      }
+    }
+    await new Promise((pronto, falhou) => arquivo.end((erro) => (erro ? falhou(erro) : pronto())));
+  } catch (erro) {
+    arquivo.destroy();
+    rmSync(parte, { force: true });
+    throw erro;
+  }
+  renameSync(parte, ARQUIVO_JAR);
+}
+
+// ---------- programas instalados ----------
+
+// a versão "grande" do Java instalado (17, 21, 25...), ou null se não tiver Java
+export function versaoDoJava() {
+  const java = spawnSync('java', ['-version'], { encoding: 'utf8' });
+  if (java.error) return null;
+  // "openjdk version "21.0.5"" ou, nas antigas, "java version "1.8.0_401"" (= 8)
+  const achou = `${java.stderr}${java.stdout}`.match(/version "(\d+)(?:\.(\d+))?/);
+  if (!achou) return null;
+  return achou[1] === '1' ? Number(achou[2]) : Number(achou[1]);
+}
+
+export const versaoDoNode = () => Number(process.versions.node.split('.')[0]);
+
+// Um programa existe no PATH e responde? (ngrok, git, winget). Com o shell do Windows, um
+// programa que não existe não dá erro: o cmd responde "não reconhecido" e sai com código 1.
+// (O comando vai como um texto só: os argumentos são sempre fixos, escritos aqui no código.)
+export function existePrograma(nome, args = ['--version']) {
+  const resultado = spawnSync([nome, ...args].join(' '), { encoding: 'utf8', shell: true });
+  return !resultado.error && resultado.status === 0;
+}
+
+// O ngrok já está conectado a uma conta (tem authtoken na configuração dele)?
+// "ngrok config check" diz onde está o arquivo: "Valid configuration file at C:\...\ngrok.yml"
+// (o caminho pode ter espaços). Só confere se o authtoken existe: não lê nem mostra o valor.
+export function ngrokTemConta() {
+  const conferencia = spawnSync('ngrok config check', { encoding: 'utf8', shell: true });
+  const arquivo = `${conferencia.stdout}${conferencia.stderr}`.match(/ at (.+\.ya?ml)\s*$/m)?.[1];
+  return Boolean(arquivo && existsSync(arquivo) && /^\s*authtoken:\s*\S+/m.test(readFileSync(arquivo, 'utf8')));
+}
+
+// ---------- dependências (npm install) ----------
+
+// O que falta instalar numa pasta com package.json: [nomes dos pacotes que faltam], ou
+// ['(desatualizadas)'] se o package-lock.json mudou depois do último npm install (alguém
+// atualizou o projeto e não rodou o npm install). [] = tudo em dia.
+export function dependenciasFaltando(pasta) {
+  const pacote = JSON.parse(readFileSync(`${pasta}/package.json`, 'utf8'));
+  const nomes = Object.keys({ ...pacote.dependencies, ...pacote.devDependencies });
+  const faltam = nomes.filter((nome) => !existsSync(`${pasta}/node_modules/${nome}/package.json`));
+  if (faltam.length) return faltam;
+  // o npm grava node_modules/.package-lock.json a cada install: se o lock é mais novo, mudou depois
+  const lock = `${pasta}/package-lock.json`;
+  const instalado = `${pasta}/node_modules/.package-lock.json`;
+  if (existsSync(lock) && existsSync(instalado) && statSync(lock).mtimeMs > statSync(instalado).mtimeMs + 2000) {
+    return ['(desatualizadas)'];
+  }
+  return [];
+}
+
+// as dependências do bot e do painel estão em dia?
+export const dependenciasEmDia = () =>
+  dependenciasFaltando(RAIZ).length === 0 && dependenciasFaltando(`${RAIZ}painel`).length === 0;
+
+// Roda o "npm install" na pasta do projeto (instala o bot e, pelo postinstall, o painel).
+// aoEscrever(linha) recebe a saída. Devolve true se deu certo.
+export function rodarNpmInstall(aoEscrever = () => {}) {
+  return new Promise((pronto) => {
+    // shell: no Windows o npm é um .cmd, que o Node só roda por um shell
+    const npm = spawn('npm install --no-fund --no-audit', { cwd: RAIZ, shell: true });
+    for (const fluxo of [npm.stdout, npm.stderr]) {
+      fluxo.setEncoding('utf8');
+      fluxo.on('data', (texto) => texto.split(/\r?\n/).filter(Boolean).forEach(aoEscrever));
+    }
+    npm.on('error', () => pronto(false));
+    npm.on('close', (codigo) => pronto(codigo === 0));
+  });
+}
+
+// ---------- Discord ----------
+
+// Uma chamada à API do Discord com o token do bot. Devolve { status, dados }.
+export async function discord(caminho, token, opcoes = {}) {
+  const resposta = await fetch(`https://discord.com/api/v10${caminho}`, {
+    ...opcoes,
+    headers: { Authorization: `Bot ${token}`, ...opcoes.headers },
+    signal: AbortSignal.timeout(10000),
+  });
+  let dados = null;
+  try {
+    dados = await resposta.json();
+  } catch {
+    /* sem corpo */
+  }
+  return { status: resposta.status, dados };
+}
+
+// O Client Secret está certo? Pede um token de teste ("client credentials") ao Discord.
+export async function secretValido(clientId, secret) {
+  const resposta = await fetch('https://discord.com/api/v10/oauth2/token', {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${clientId}:${secret}`).toString('base64')}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: 'grant_type=client_credentials&scope=identify',
+    signal: AbortSignal.timeout(10000),
+  });
+  return resposta.ok;
+}
+
+// as permissões que o bot pede ao ser convidado: ver canais, mandar mensagens, conectar e falar
+export const PERMISSOES = '3148800';
+export const linkDeConvite = (clientId) =>
+  `https://discord.com/oauth2/authorize?client_id=${clientId}&scope=bot+applications.commands&permissions=${PERMISSOES}`;
+
+// o endereço que precisa estar cadastrado em OAuth2 > Redirects no Developer Portal
+export const enderecoDeRetorno = (painelUrl) => `${painelUrl.replace(/\/+$/, '')}/auth/callback`;

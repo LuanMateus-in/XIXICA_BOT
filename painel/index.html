@@ -7,7 +7,49 @@
     <title>XIXICA - Painel</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- O que aparece enquanto o painel carrega. Quando ele carrega, o React troca tudo isto
+           pelo painel. Se não carregar (um arquivo que faltou, um erro no JavaScript), o
+           script logo abaixo troca o texto por uma explicação, em vez da tela ficar vazia.
+           Os estilos ficam aqui mesmo: se o problema for o CSS, isto ainda aparece certo. -->
+      <div
+        id="sem-painel"
+        style="max-width: 560px; margin: 0 auto; padding: 80px 20px; text-align: center; font: 17px/1.5 Georgia, serif; color: #8a7860"
+      >
+        Carregando o painel...
+      </div>
+    </div>
+    <script>
+      // Script comum (não é módulo): roda mesmo que o JavaScript do painel nem chegue a carregar.
+      // Guarda os erros da página e, se em 12 segundos o painel não aparecer, mostra o que deu.
+      // O main.jsx avisa que o painel apareceu marcando window.__painelMontado.
+      (function () {
+        var erros = [];
+        // fase de captura (o "true"): pega também arquivo que não carregou (script, CSS)
+        window.addEventListener('error', function (evento) {
+          var alvo = evento.target;
+          if (alvo && alvo !== window && (alvo.src || alvo.href)) erros.push('Não carregou: ' + (alvo.src || alvo.href));
+          else if (evento.message) erros.push(evento.message);
+        }, true);
+        window.addEventListener('unhandledrejection', function (evento) {
+          erros.push(String((evento.reason && evento.reason.message) || evento.reason));
+        });
+        setTimeout(function () {
+          var caixa = document.getElementById('sem-painel');
+          if (window.__painelMontado || !caixa) return;
+          caixa.innerHTML =
+            '<p style="font-size: 22px; color: #9a5a0a; margin: 0 0 12px">O painel não carregou</p>' +
+            '<p style="margin: 0 0 8px">Tente recarregar ignorando o que o navegador guardou: <b>Ctrl+F5</b> ' +
+            '(no celular, feche a aba e abra o link de novo).</p>' +
+            '<p style="margin: 0 0 16px">Se continuar, mande um print desta tela pra quem hospeda o XIXICA.</p>';
+          var detalhe = document.createElement('pre');
+          detalhe.style.cssText = 'white-space: pre-wrap; text-align: left; font: 13px/1.4 Consolas, monospace; padding: 12px; border: 1px solid #cdbd9c';
+          // textContent: a mensagem de erro aparece como texto, nunca vira HTML
+          detalhe.textContent = erros.length ? erros.slice(0, 5).join('\n') : 'Nenhum erro registrado: o painel só está demorando (internet lenta?).';
+          caixa.appendChild(detalhe);
+        }, 12000);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -2,7 +2,7 @@
 
 Bot de música para Discord com um **painel web** onde todo mundo da call controla a fila.
 
-- `/tocar` com nome de música, link de vídeo ou link de playlist do YouTube (e do Spotify, opcional: passo 8)
+- `/tocar` com nome de música, link de vídeo ou link de playlist do YouTube (e do Spotify, opcional: veja [Playlists do Spotify](#opcional-experimental-playlists-do-spotify))
 - Painel no navegador (inclusive no celular):
   - busca com escolha do resultado;
   - fila que dá pra **arrastar** pra reordenar;
@@ -27,20 +27,18 @@ Este guia é para quem quer **rodar o próprio XIXICA** no próprio servidor do 
 
 O XIXICA toca áudio do YouTube, e o YouTube **bloqueia quase sempre** pedidos vindos de servidores de nuvem (AWS, Oracle, Hetzner, hospedagens "grátis para bots"...). O erro típico é *"Sign in to confirm you're not a bot"*.
 
-Por isso, o jeito mais confiável é rodar **num computador da sua casa** (internet residencial). Pode ser o seu PC, um notebook velho ou um mini PC. O bot fica ligado enquanto esse computador estiver ligado com o XIXICA aberto. Pros amigos acessarem o painel de fora, usamos um túnel gratuito (ngrok, passo 7).
+Por isso, o jeito mais confiável é rodar **num computador da sua casa** (internet residencial). Pode ser o seu PC, um notebook velho ou um mini PC. O bot fica ligado enquanto esse computador estiver ligado com o XIXICA aberto. Pros amigos acessarem o painel de fora, usamos um túnel gratuito (ngrok, o instalador configura).
 
 > Tocar áudio do YouTube por um bot vai contra os termos de uso do YouTube. Para um bot pequeno, entre amigos, o risco prático é baixo, mas é por isso que o YouTube muda as coisas de tempos em tempos e às vezes algo para de funcionar até sair uma atualização (veja [Problemas comuns](#problemas-comuns)).
 
 ## O que você precisa
 
-| | Versão | Pra quê |
-|---|---|---|
-| [Node.js](https://nodejs.org) | 22 ou mais nova | roda o bot e o painel |
-| [Java](https://adoptium.net) (Temurin) | 17 ou mais nova | roda o Lavalink, o programa que toca o áudio |
-| Uma conta Google **secundária** | | o YouTube exige login; não use a sua conta principal |
-| [ngrok](https://ngrok.com) (opcional) | 3.28 ou mais nova | pros amigos abrirem o painel de fora da sua casa |
+- Um **computador com Windows** que fique ligado enquanto o bot toca. Em Linux ou Mac também roda, mas sem o instalador e sem o ícone perto do relógio: veja a [instalação manual](#instalação-manual).
+- Acesso ao **repositório do projeto no GitHub** (ele é privado: peça pra quem mantém te adicionar).
+- Uma conta Google **secundária**: o YouTube exige login, e não vale arriscar a sua conta principal.
+- (Opcional) Uma conta grátis no [ngrok](https://ngrok.com), pros amigos abrirem o painel de fora da sua casa.
 
-O ícone na bandeja e os atalhos de ligar e desligar (`XIXICA.bat`, `Parar XIXICA.bat`) são para **Windows**. Em Linux ou Mac, use `npm run iniciar` e desligue com Ctrl+C.
+O resto (Node.js, Java, Git, Lavalink, senhas) o instalador resolve sozinho.
 
 ---
 
@@ -48,103 +46,106 @@ O ícone na bandeja e os atalhos de ligar e desligar (`XIXICA.bat`, `Parar XIXIC
 
 ### 1. Baixar o projeto
 
+Com o Git:
 ```
 git clone https://github.com/LuanMateus-in/XIXICA_BOT.git
-cd XIXICA_BOT
-npm install
 ```
+Ou pelo botão **Code > Download ZIP** no GitHub, e extraia. Tanto faz: o atualizador conserta a pasta de ZIP na primeira vez.
 
-(Ou baixe o ZIP pelo GitHub e extraia.) O `npm install` instala o bot e o painel.
+### 2. Dois cliques no `Instalar XIXICA.bat`
 
-### 2. Criar o bot no Discord
+Ele está na pasta do projeto. Faz sozinho:
+- instala o que faltar (Node.js, Java e Git, pelo instalador de programas do Windows);
+- instala as dependências e baixa o Lavalink (o programa que toca o áudio);
+- cria a senha entre o bot e o Lavalink (ninguém precisa digitar);
+- cria o atalho **XIXICA** na Área de Trabalho e no Menu Iniciar.
 
-1. Abra o [Developer Portal](https://discord.com/developers/applications) e clique em **New Application**. O nome que você der aqui é o nome do bot.
-2. Em **Bot**, clique em **Reset Token** e guarde o token (vai no `DISCORD_TOKEN`). Não precisa ligar nenhum dos "Privileged Gateway Intents".
-3. Em **General Information**, copie o **Application ID** (vai no `CLIENT_ID`).
-4. Em **OAuth2**:
-   - copie o **Client Secret** (vai no `DISCORD_CLIENT_SECRET`);
-   - em **Redirects**, adicione `http://localhost:3000/auth/callback`;
-   - clique em **Save Changes** no rodapé. É fácil esquecer, e sem isso o login do painel dá erro.
-5. Convide o bot para o seu servidor abrindo este link, com o seu Application ID no lugar de `SEU_CLIENT_ID`:
-   ```
-   https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot+applications.commands&permissions=3148800
-   ```
-   (`3148800` = ver canais, enviar mensagens, conectar e falar em canais de voz.)
+E pergunta só o que não dá pra adivinhar, abrindo a página certa em cada passo:
+1. **O token do bot.** Se ainda não criou o bot: no [Developer Portal](https://discord.com/developers/applications), **New Application**, e no menu **Bot**, **Reset Token**. O resto do app (o Application ID) ele descobre pelo token.
+2. **O Client Secret** (o login do painel): em **OAuth2 > Reset Secret**.
+3. **Se os amigos vão usar o painel de fora**: aí ele pede o *authtoken* e o domínio grátis do ngrok.
 
-### 3. Preencher o `.env`
+Cada valor é conferido no Discord (ou no ngrok) na hora: um token errado é avisado ali, não quando o bot não ligar. Os segredos aparecem como `****` enquanto você cola.
 
-Copie o arquivo `.env.example` com o nome `.env` e preencha. Cada campo tem uma explicação dentro do arquivo. A senha do Lavalink você inventa: só precisa ser igual nos dois arquivos (este e o do passo 4).
+No fim, ele mostra o endereço de volta do login (já copiado: é só colar com Ctrl+V em **OAuth2 > Redirects** e clicar em **Save Changes**) e abre o convite do bot pro seu servidor.
 
-> O `.env` tem segredos. Ele já está fora do git; nunca mande ele pra ninguém.
+Pode rodar o instalador de novo quando quiser (trocar de bot, ligar o ngrok depois...): o que já estiver certo fica, é só apertar Enter.
 
-### 4. Lavalink (o programa que toca o áudio)
+### 3. Ligar pela primeira vez (com janela)
 
-1. Baixe o `Lavalink.jar` (versão **4.2 ou mais nova**) nos [releases do Lavalink](https://github.com/lavalink-devs/Lavalink/releases) e coloque na pasta `lavalink/`.
-2. Copie `lavalink/application.example.yml` com o nome `lavalink/application.yml` e troque a senha (`password`) pela mesma do `LAVALINK_PASSWORD`.
-
-O plugin do YouTube é baixado sozinho na primeira vez que o Lavalink liga.
-
-### 5. Registrar os comandos
-
-```
-npm run deploy
-```
-
-Com `GUILD_ID` no `.env`, os comandos aparecem na hora, só naquele servidor. Sem `GUILD_ID`, valem em todos os servidores do bot (pode levar alguns minutos pra aparecerem).
-
-Daqui pra frente o bot faz isso sozinho: toda vez que liga, confere se a lista de comandos mudou (por exemplo, depois de atualizar o projeto) e só então manda de novo pro Discord.
-
-### 6. Ligar
-
-Dois jeitos, e os dois ligam tudo na ordem certa (Lavalink, bot e túnel):
-
-**Pelo ícone perto do relógio (Windows, o jeito do dia a dia).** Rode uma vez:
-
-```
-npm run atalho
-```
-
-Isso cria o atalho **XIXICA** na Área de Trabalho e no Menu Iniciar, com a foto de perfil do seu bot como ícone (a mesma que aparece na aba do painel; sem foto, fica um favo de mel com uma abelha). Abrindo por ele, o XIXICA liga sem janela nenhuma e o ícone aparece perto do relógio (se não aparecer, olhe na setinha **^**):
-- favinho (hexágono) amarelo no canto: ligando ou desligando;
-- favinho verde: ligado;
-- ícone cinza: desligado.
-
-Clicando no ícone: **Abrir painel**, **Ligar** ou **Desligar**, **Ver logs** e **Fechar**. Quando fica pronto, quando dá erro e quando o YouTube pede login, aparece uma notificação do Windows. As notificações vêm com o nome "Windows PowerShell", porque o ícone é um script do PowerShell.
-
-**Com janela:** dois cliques no `XIXICA.bat` (Windows) ou `npm run iniciar` (qualquer sistema). Tudo o que acontece aparece na janela, e ela avisa quando estiver pronto ("Tudo ligado!"). Pra desligar, feche a janela ou aperte **Ctrl+C**.
-
-Dos dois jeitos, ao desligar o bot avisa no chat e sai das calls.
-
-**Na primeira vez, use o jeito com janela.** O Lavalink pede o login do YouTube, e aparece na janela algo como:
+O instalador oferece ligar no fim (ou: dois cliques no `XIXICA.bat`). Na primeira vez, o YouTube pede um login, e aparece na janela algo como:
 
 ```
 OAUTH INTEGRATION: To give youtube-source access to your account, go to https://www.google.com/device and enter code XXX-XXX-XXXX
 ```
 
-1. Abra o link, digite o código e entre com a **conta Google secundária**.
-2. Depois de autorizar, o Lavalink mostra um `refresh token`, que também fica no `logs/lavalink.log`.
-3. Cole esse token no `lavalink/application.yml`, na linha `refreshToken` (tire o `#`), pra não precisar fazer o login de novo.
+Abra o link, digite o código e entre com a **conta Google secundária**. O XIXICA salva o login sozinho ("Login do YouTube feito e salvo"): das próximas vezes ele não pede mais.
 
 Pronto: entre numa call e use `/tocar`. O bot entra, toca e manda no chat o link do painel.
 
-### 7. (Opcional) Painel para os amigos, com ngrok
+### No dia a dia
 
-Sem isto, o painel (`http://localhost:3000`) só abre no computador do bot.
+Abra pelo atalho **XIXICA**: ele liga sem janela nenhuma, e o ícone aparece perto do relógio (se não aparecer, olhe na setinha **^**):
+- favinho (hexágono) amarelo no canto: ligando ou desligando;
+- favinho verde: ligado;
+- ícone cinza: desligado.
 
-1. Crie uma conta grátis em [ngrok.com](https://dashboard.ngrok.com/signup). Em **Domains**, pegue o seu domínio fixo grátis (algo como `nome-nome-nome.ngrok-free.dev`).
-2. Instale o ngrok **pela Microsoft Store** (link na [página de download](https://ngrok.com/download)).
-   - O `winget` instala uma versão antiga demais.
-   - O `ngrok update` costuma ser barrado pelo antivírus do Windows.
-3. Conecte o ngrok à sua conta. O token fica em **Your Authtoken**, no site do ngrok, e é secreto:
-   ```
-   ngrok config add-authtoken SEU_TOKEN
-   ```
+Clicando no ícone:
+- **Abrir painel**, **Ligar**, **Desligar** e **Ver logs**;
+- **Conferir instalação**: confere tudo e diz, em português, o que está errado e como consertar (o mesmo que `npm run diagnostico`);
+- **Atualizar o XIXICA**: baixa a versão mais nova (o mesmo que o `Atualizar XIXICA.bat`);
+- **Fechar**.
+
+Quando fica pronto, quando dá erro e quando o YouTube pede login, aparece uma notificação do Windows (com o nome "Windows PowerShell", porque o ícone é um script do PowerShell). Ao desligar, o bot avisa no chat e sai das calls.
+
+### Atualizar
+
+Dois cliques no `Atualizar XIXICA.bat` (ou **Atualizar o XIXICA** no ícone). Ele:
+- baixa a versão mais nova do GitHub e mostra o que mudou;
+- conserta sozinho pastas que vieram em ZIP, que estão no ramo errado ou que dão "no tracking information" no `git pull`;
+- instala as dependências novas;
+- não toca no seu `.env`, `dados/`, `temas/`, `logs/` nem no Lavalink.
+
+Se você mexeu à mão em algum arquivo do projeto, ele avisa antes e, se você confirmar, guarda um backup no git.
+
+### Ao ligar, o XIXICA se conserta sozinho
+
+Antes de ligar, o XIXICA confere e conserta o que não precisa de ninguém pra decidir:
+- dependências faltando ou desatualizadas: roda o `npm install`;
+- `Lavalink.jar` faltando: baixa;
+- `lavalink/application.yml` faltando, ou com uma senha diferente da do `.env`: cria ou iguala.
+
+E se o build do painel falhar, avisa com destaque (inclusive na notificação), em vez de deixar o painel em branco.
+
+---
+
+## Instalação manual
+
+Pra Linux, Mac, ou quem prefere fazer na mão.
+
+1. Instale o [Node.js](https://nodejs.org) 22 ou mais novo e o [Java](https://adoptium.net) 17 ou mais novo.
+2. Na pasta do projeto: `npm install` (instala o bot e o painel).
+3. Crie o bot no [Developer Portal](https://discord.com/developers/applications):
+   - **Bot > Reset Token**: o `DISCORD_TOKEN`. Não precisa ligar nenhum "Privileged Gateway Intent".
+   - **General Information > Application ID**: o `CLIENT_ID`.
+   - **OAuth2 > Client Secret**: o `DISCORD_CLIENT_SECRET`. Em **Redirects**, adicione `http://localhost:3000/auth/callback` e clique em **Save Changes** (é fácil esquecer, e sem isso o login do painel dá erro).
+   - Convide o bot: `https://discord.com/oauth2/authorize?client_id=SEU_CLIENT_ID&scope=bot+applications.commands&permissions=3148800` (ver canais, enviar mensagens, conectar e falar).
+4. Copie o `.env.example` com o nome `.env` e preencha. A senha do Lavalink pode ficar vazia: o XIXICA cria.
+5. `npm run iniciar`. Na primeira vez ele baixa o Lavalink, cria o `lavalink/application.yml` e pede o login do YouTube (veja o passo 3 acima). Pra desligar: Ctrl+C.
+6. (Opcional) `npm run diagnostico` confere tudo.
+
+### Painel para os amigos, com ngrok (na mão)
+
+O instalador faz isto sozinho; na mão:
+1. Crie uma conta grátis em [ngrok.com](https://dashboard.ngrok.com/signup) e pegue o seu domínio fixo grátis em **Domains** (algo como `nome-nome-nome.ngrok-free.dev`).
+2. Instale o ngrok **pela Microsoft Store** (link na [página de download](https://ngrok.com/download)). O `winget` instala uma versão antiga demais, e o `ngrok update` costuma ser barrado pelo antivírus do Windows.
+3. `ngrok config add-authtoken SEU_TOKEN` (o token fica em **Your Authtoken**, no site do ngrok, e é secreto).
 4. No `.env`: `PAINEL_URL=https://seu-dominio.ngrok-free.dev` (sem barra no final).
 5. No Developer Portal, em **OAuth2 > Redirects**, adicione `https://seu-dominio.ngrok-free.dev/auth/callback` e clique em **Save Changes**.
 
-O `npm run iniciar` liga o túnel junto, e o link que o bot manda no chat passa a funcionar pra qualquer um. Na primeira visita, o ngrok mostra uma página de aviso; é só clicar em **Visit Site**.
+O XIXICA liga o túnel junto. Na primeira visita, o ngrok mostra uma página de aviso; é só clicar em **Visit Site**.
 
-### 8. (Opcional, experimental) Playlists do Spotify
+## (Opcional, experimental) Playlists do Spotify
 
 Liga a opção de colar links do Spotify (playlist, álbum ou música) no `/tocar` e no painel. O Spotify só entrega a **lista**; cada música é tocada **no YouTube**. Vem desligado: quem não fizer nada continua com o XIXICA igual.
 
@@ -230,16 +231,24 @@ Testa a fila, a fila justa, a votação, o histórico, a rádio, os eventos do p
 
 ## Problemas comuns
 
+**Primeiro passo pra qualquer problema:** no ícone perto do relógio, **Conferir instalação** (ou `npm run diagnostico`). Ele confere o Node, o Java, as dependências, se o painel compila, o token, o Client Secret, se o bot está no servidor, o `GUILD_ID`, a senha e o login do Lavalink, o ngrok e se o painel abre de fora, e diz como consertar cada coisa.
+
+**O painel abre só com a cor de fundo, sem nada.**
+O painel agora explica o que aconteceu: espere uns segundos e ele mostra a mensagem de erro (mande um print pra quem hospeda). Quem hospeda: rode o **Conferir instalação**, que testa se o painel compila. Do lado de quem abre, um **Ctrl+F5** resolve quando o navegador guardou uma versão velha.
+
 **"Não consegui tocar ..." ou o YouTube recusando tudo.**
 Abra o `logs/lavalink.log` e procure linhas `Client [...] failed:`. O YouTube muda com frequência; o que costuma resolver:
 - Atualizar o plugin do YouTube: a versão fica no `lavalink/application.yml`, veja os [releases do youtube-source](https://github.com/lavalink-devs/youtube-source/releases).
-- Refazer o login do YouTube: apague o `refreshToken` e ligue de novo.
+- Refazer o login do YouTube: no `lavalink/application.yml`, apague a linha `refreshToken` (ou ponha um `#` na frente) e ligue de novo.
 
 **O login do painel dá erro 400.**
 O endereço de volta não está cadastrado. No Developer Portal, em **OAuth2 > Redirects**, precisa estar exatamente `<PAINEL_URL>/auth/callback`, salvo com **Save Changes**. Abra o painel pelo mesmo endereço do `PAINEL_URL` (por exemplo, `localhost` e `127.0.0.1` contam como sites diferentes).
 
 **"O XIXICA já parece estar rodando".**
 Já tem um XIXICA aberto, numa janela ou no ícone perto do relógio. Se não tiver nenhum, use o `Parar XIXICA.bat` (ou `npm run parar`) e tente de novo.
+
+**`git pull` dá "There is no tracking information" (ou outro erro do git).**
+Use o `Atualizar XIXICA.bat` em vez do `git pull`: ele conserta a pasta sozinho.
 
 **O ícone não aparece perto do relógio.**
 O Windows costuma esconder ícones novos na setinha **^**. Dá pra arrastar o ícone de lá pra barra, pra ele ficar sempre visível.
@@ -276,13 +285,20 @@ src/
   sessoes.js          as sessões de login (salvas em dados/, valem 1 semana)
   deploy-commands.js  registra os comandos no Discord
 painel/               o painel web (React + Vite)
+Instalar XIXICA.bat   o instalador (scripts/instalar.js)
+Atualizar XIXICA.bat  o atualizador (scripts/atualizar.js)
+XIXICA.bat            liga com janela (scripts/iniciar.js)
 scripts/
-  iniciar.js          liga Lavalink, bot e túnel numa janela só
+  instalar.js         o assistente de instalação (npm run instalar)
+  atualizar.js        baixa a versão nova do GitHub e conserta a pasta (npm run atualizar)
+  diagnostico.js      confere a instalação inteira (npm run diagnostico)
+  comum.js            o que os scripts acima e o iniciar.js usam em comum
+  iniciar.js          conserta o que der, e liga Lavalink, bot e túnel numa janela só
   bandeja.ps1         o ícone perto do relógio (Windows): liga o iniciar.js sem janela
   criar-atalho.ps1    cria o atalho do ícone (npm run atalho)
   xixica.ico          o ícone padrão (o atalho usa a foto do bot, quando tem)
   parar.js            desliga quando ficou rodando sem janela (Windows)
-lavalink/             Lavalink.jar + application.yml (você coloca; ficam fora do git)
+lavalink/             Lavalink.jar + application.yml (criados sozinhos; ficam fora do git)
 dados/                criada sozinha, fora do git: os logins do painel (sessoes.json; apagar = deslogar
                       todo mundo), os modos (preferencias.json), o histórico (historico.json) e o
                       registro dos comandos enviados ao Discord (comandos.json)

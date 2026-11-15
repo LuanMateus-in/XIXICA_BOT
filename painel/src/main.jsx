@@ -15,9 +15,14 @@ import '@fontsource/crimson-pro/latin-600.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import './index.css'
 import App from './App.jsx'
+import ErroDoPainel from './ErroDoPainel.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <ErroDoPainel>
+      <App />
+    </ErroDoPainel>
   </StrictMode>,
 )
+// o painel chegou a carregar: o aviso de "o painel não carregou" do index.html não aparece
+window.__painelMontado = true
