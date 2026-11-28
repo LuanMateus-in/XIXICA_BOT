@@ -18,7 +18,7 @@
     "atalho": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/criar-atalho.ps1",
     "start": "node --env-file=.env src/index.js",
     "deploy": "node --env-file=.env src/deploy-commands.js",
-    "test": "node --test testes/",
+    "test": "node --test \"testes/*.test.js\"",
     "build": "npm --prefix painel run build",
     "postinstall": "npm --prefix painel install"
   },
