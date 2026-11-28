@@ -86,6 +86,21 @@ export function iniciarServidor(lavalink, { localizarUsuario, ouvintes, fotoDoBo
   // em desenvolvimento o Vite (5173) repassa o /socket.io pra cá (proxy no painel/vite.config.js).
   const io = new Server(servidor);
 
+  // Cabeçalhos de segurança em toda resposta:
+  // - sem o "X-Powered-By: Express" (não precisa anunciar o que roda aqui);
+  // - frame-ancestors / X-Frame-Options: nenhum outro site pode embutir o painel numa moldura
+  //   invisível e fazer a pessoa clicar em "pular" sem saber (clickjacking);
+  // - nosniff: o navegador não "adivinha" o tipo de um arquivo (uma imagem vira script);
+  // - same-origin: os links pra fora (YouTube, Discord) não levam o endereço do painel junto.
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    next();
+  });
+
   // login com o Discord: /auth/login, /auth/callback, /auth/eu, /auth/sair (ver auth.js)
   registrarRotasDeLogin(app);
 

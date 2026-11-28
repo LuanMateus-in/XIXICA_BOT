@@ -1,6 +1,11 @@
+# Segredos: o .env e qualquer variação dele (.env.local, .env.teste...). Só o modelo vai pro git.
 .env
+.env.*
+!.env.example
 node_modules
 lavalink/*.jar
+# download do Lavalink em andamento (o instalador troca pelo .jar no fim)
+lavalink/*.parte
 lavalink/plugins/
 lavalink/application.yml
 .lavalink-backup/
@@ -8,3 +13,5 @@ logs/
 scripts/xixica-avatar*.ico
 dados/
 temas/
+# configurações locais de ferramentas (ex.: Claude Code)
+.claude/

@@ -236,7 +236,7 @@ if (!temGit) {
   const ramo = git(['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim();
   const busca = git(['fetch', '--quiet', 'origin']);
   if (busca.status !== 0) {
-    aviso('Não consegui consultar o GitHub', 'O "Atualizar XIXICA.bat" mostra o motivo (o repositório é privado: precisa de acesso).');
+    aviso('Não consegui consultar o GitHub', 'Confira a internet. O "Atualizar XIXICA.bat" mostra o motivo.');
   } else {
     const atras = Number(git(['rev-list', '--count', `HEAD..origin/main`]).stdout.trim() || 0);
     if (ramo !== 'main') aviso(`A pasta está no ramo "${ramo}", não no "main"`, 'O "Atualizar XIXICA.bat" conserta.');

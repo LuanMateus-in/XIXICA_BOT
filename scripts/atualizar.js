@@ -101,7 +101,8 @@ try {
   explicar('Buscando as novidades no GitHub...');
   if (!git(['fetch', 'origin', RAMO], { mostrar: true }).ok) {
     falha('Não consegui baixar do GitHub.');
-    explicar('O repositório é privado: a sua conta do GitHub precisa ter acesso a ele.');
+    explicar('Confira a internet. Se a mensagem acima falar em "not found" ou "authentication", o');
+    explicar('repositório pode estar privado: aí a sua conta do GitHub precisa ter acesso a ele.');
     explicar('  1. Peça pra quem mantém o projeto te adicionar (GitHub > Settings > Collaborators).');
     explicar('  2. Aceite o convite que chega no seu e-mail.');
     explicar('  3. Rode isto de novo: o Git abre uma janela pra você entrar com a sua conta do GitHub.');

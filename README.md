@@ -34,7 +34,7 @@ Por isso, o jeito mais confiável é rodar **num computador da sua casa** (inter
 ## O que você precisa
 
 - Um **computador com Windows** que fique ligado enquanto o bot toca. Em Linux ou Mac também roda, mas sem o instalador e sem o ícone perto do relógio: veja a [instalação manual](#instalação-manual).
-- Acesso ao **repositório do projeto no GitHub** (ele é privado: peça pra quem mantém te adicionar).
+- Nada de conta no GitHub: o projeto é público, qualquer um baixa.
 - Uma conta Google **secundária**: o YouTube exige login, e não vale arriscar a sua conta principal.
 - (Opcional) Uma conta grátis no [ngrok](https://ngrok.com), pros amigos abrirem o painel de fora da sua casa.
 
