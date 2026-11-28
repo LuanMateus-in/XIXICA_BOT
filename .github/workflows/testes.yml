@@ -1,0 +1,44 @@
+# A cada push e pull request, o GitHub confere o projeto numa máquina limpa:
+#   - os testes (npm test): rodam sem Discord, sem Lavalink e sem internet;
+#   - o lint do bot, dos scripts, dos testes e do painel;
+#   - o build do painel (um build quebrado deixa o painel em branco).
+# Em duas versões do Node: a mínima do projeto (22) e a LTS mais nova.
+# O resultado é o selo "testes" no topo do README.
+name: testes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22', 'lts/*']
+    name: Node ${{ matrix.node }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            painel/package-lock.json
+
+      # instala o bot e, pelo postinstall, o painel
+      - name: Dependências
+        run: npm ci
+
+      - name: Testes
+        run: npm test
+
+      - name: Lint
+        run: |
+          npm --prefix painel run lint
+          painel/node_modules/.bin/oxlint src scripts testes
+
+      - name: Build do painel
+        run: npm run build

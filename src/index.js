@@ -328,6 +328,8 @@ async function desligar(sinal) {
   // se algo travar (ex.: Discord sem responder), sai assim mesmo
   setTimeout(() => process.exit(0), 4000).unref();
 
+  // a cópia ([...]) é de propósito: o destroy tira o player da lista durante o laço
+  // oxlint-disable-next-line unicorn/no-useless-spread
   for(const player of [...client.lavalink.players.values()]){
     await falarNoChat(player, 'Fui desligado, até a próxima 👋');
     await player.destroy(SAIDA.DESLIGANDO).catch(console.error);
