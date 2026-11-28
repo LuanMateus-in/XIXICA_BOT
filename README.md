@@ -1,27 +1,62 @@
 # XIXICA
 
-Bot de música para Discord com um **painel web** onde todo mundo da call controla a fila.
+[![testes](https://github.com/LuanMateus-in/XIXICA_BOT/actions/workflows/testes.yml/badge.svg)](https://github.com/LuanMateus-in/XIXICA_BOT/actions/workflows/testes.yml)
+![Node.js 22+](https://img.shields.io/badge/node-22%2B-3c873a)
+[![licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-c8a04a)](LICENSE)
 
-- `/tocar` com nome de música, link de vídeo ou link de playlist do YouTube (e do Spotify, opcional: veja [Playlists do Spotify](#opcional-experimental-playlists-do-spotify))
-- Painel no navegador (inclusive no celular):
-  - busca com escolha do resultado;
-  - fila que dá pra **arrastar** pra reordenar;
-  - pausar, pular e remover músicas;
-  - barra de progresso que dá pra arrastar pra adiantar ou voltar a música;
-  - embaralhar e repetir (a fila inteira ou só a música atual);
-  - importar playlists inteiras;
-  - **retrospectiva**: o que tocou na call, na semana ou desde sempre, as mais tocadas, quem mais pediu, e um botão pra pôr qualquer uma de volta na fila.
-- **Modos da call** (liga e desliga no painel ou com `/modo`):
-  - **fila justa**: as músicas se revezam entre quem pediu, em vez de quem importou uma playlist de 100 músicas tomar a call;
-  - **votação pra pular**: com 3 ou mais pessoas na call, pular precisa da maioria (quem pediu a música pula direto);
-  - **modo rádio**: quando a fila acaba, continua com músicas parecidas com a última, em vez de ficar em silêncio.
-- Login com Discord no painel: só quem está na call do bot consegue mexer, e cada música mostra quem pediu. O login vale por uma semana, mesmo que o bot reinicie
-- Tudo atualiza ao vivo pra todo mundo
-- Sai sozinho da call quando a fila acaba (10 minutos depois) ou quando fica sozinho (5 minutos depois)
+Bot de música para Discord com um **painel web** onde todo mundo da call controla a fila, ao vivo, pelo navegador ou pelo celular.
 
-Este guia é para quem quer **rodar o próprio XIXICA** no próprio servidor do Discord.
+![O painel: a música tocando no toca-discos, a fila revezando entre quem pediu e uma votação pra pular em andamento](docs/imagens/painel-claro.webp)
+
+<table>
+  <tr>
+    <td width="40%"><img src="docs/imagens/painel-escuro.webp" alt="O painel no modo escuro"></td>
+    <td width="40%"><img src="docs/imagens/retrospectiva-escuro.webp" alt="A retrospectiva: mais tocadas e quem mais pediu"></td>
+    <td width="20%"><img src="docs/imagens/celular-claro.webp" alt="O painel no celular"></td>
+  </tr>
+</table>
+
+## Destaques
+
+- **Painel ao vivo:** busca, fila arrastável, pausar, pular, embaralhar, repetir e barra de progresso. Qualquer mudança aparece na hora pra todo mundo.
+- **Regras pra call em grupo:**
+  - **fila justa:** as músicas se revezam entre quem pediu;
+  - **votação pra pular:** com 3 ou mais na call, precisa da maioria;
+  - **modo rádio:** quando a fila acaba, continua com músicas parecidas.
+- **Retrospectiva:** as mais tocadas, quem mais pediu e o que tocou, com "tocar de novo".
+- **Login com o Discord:** só quem está na call do bot mexe no painel.
+- **Instalação em dois cliques no Windows:** o instalador pergunta só três coisas e confere cada uma na hora, um diagnóstico explica o que estiver errado, e um atualizador traz as versões novas.
+- **115 testes automatizados**, rodando no GitHub Actions a cada push, junto com o lint e o build do painel.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    pessoas([Pessoas na call]) -->|"/tocar, /pular..."| discord[Discord]
+    discord <-->|"comandos e eventos"| bot["Bot<br/>Node.js + discord.js"]
+    bot <-->|"fila e controle"| lavalink["Lavalink<br/>Java"]
+    lavalink ---|"busca e áudio"| youtube[(YouTube)]
+    lavalink -->|"áudio"| voz[Canal de voz]
+    navegador([Navegador ou celular]) -->|"HTTPS via ngrok"| painel["Painel<br/>Express + Socket.IO + React"]
+    painel <-->|"mesmo processo"| bot
+    navegador -.->|"login"| oauth[Discord OAuth2]
+```
+
+- O **bot** conversa com o Discord e cuida da fila. O áudio não passa por ele: o **Lavalink** busca a música no YouTube e toca direto no canal de voz.
+- O **painel** roda no mesmo processo do bot. Toda mudança na fila vira um evento do **Socket.IO** que chega ao vivo em cada navegador conectado. As ações do painel e os comandos do Discord passam pela mesma lógica (`src/musica.js`).
+- **Quem entra:** o login com o Discord (OAuth2) diz quem a pessoa é, e o bot confere a cada ação se ela continua na call. O **ngrok** dá ao painel um endereço público sem abrir portas no roteador.
+
+## Tecnologias
+
+- **Bot:** Node.js 22+, discord.js 14, lavalink-client
+- **Áudio:** Lavalink 4 (Java), com o plugin do YouTube e, opcional, o LavaSrc (Spotify)
+- **Painel:** React 19, Vite, Socket.IO, dnd-kit (arrastar a fila), Express 5
+- **Qualidade:** testes com `node:test`, oxlint e GitHub Actions
+- **Windows:** ícone na bandeja (PowerShell + WinForms), instalador e atualizador em `.bat` + Node
 
 ---
+
+Daqui pra baixo, o guia é pra quem quer **rodar o próprio XIXICA** no próprio servidor do Discord.
 
 ## Antes de começar: onde o bot vai rodar
 
@@ -228,6 +263,8 @@ npm test
 ```
 
 Testa a fila, a fila justa, a votação, o histórico, a rádio, os eventos do player e os comandos do Discord, sem precisar do Discord, do Lavalink nem de internet (o player e o Discord são de mentira; a fila é a da lib de verdade). Os testes usam arquivos temporários: a pasta `dados/` não é tocada.
+
+No GitHub, eles rodam sozinhos a cada push (GitHub Actions, em `.github/workflows/testes.yml`), no Node 22 e na LTS mais nova, junto com o lint e o build do painel. O selo **testes** no topo deste README mostra o resultado do último push.
 
 ## Problemas comuns
 
