@@ -2,6 +2,7 @@ import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { LavalinkManager } from 'lavalink-client';
 import { DEFINICOES, anotarComandos, comandosMudaram, criarComandos } from './comandos.js';
 import { ligarEventos } from './eventos.js';
+import { apagarLink, guardarLink, servidoresComLink } from './links-do-painel.js';
 import { ErroMusica } from './musica.js';
 import { revisarVotacao } from './votacao.js';
 import { iniciarServidor } from './web.js';
@@ -107,6 +108,10 @@ function falarNoChat(player, mensagem) {
   return client.channels.cache.get(player.textChannelId)?.send(mensagem).catch(console.error);
 }
 
+// Apaga a mensagem "Cheguei" (a que tem o link do painel) deste servidor: fora da call, o link
+// só levaria a uma página de erro (ver links-do-painel.js). Nunca lança erro.
+const apagarLinkDoPainel = (guildId) => apagarLink(guildId, (canalId) => client.channels.fetch(canalId));
+
 // Todas as saídas da call passam pelo playerDestroy, então a mensagem de saída mora SÓ lá.
 // O player.destroy(motivo) aceita um texto nosso como motivo, e ele chega naquele evento:
 // cada caminho passa o seu, e lá se escolhe a frase.
@@ -178,7 +183,16 @@ async function garantirPlayer(interaction) {
   // "cheguei" interessa ao servidor inteiro: vai pro chat (o "saí" sai do playerDestroy).
   // O link do painel pode ir público: sozinho ele não dá acesso a nada (precisa entrar com o
   // Discord E estar nesta call). <...> em volta evita o cartão de prévia do link no chat.
-  falarNoChat(player, `🐝 Cheguei em <#${canal.id}> · painel: <${PAINEL_URL}>`);
+  // Ele só vale enquanto o bot estiver na call: a mensagem é anotada pra ser apagada na saída.
+  // (Sem await: o /tocar tem 3 segundos pra responder ao Discord, e isto não pode atrasar ele.)
+  apagarLinkDoPainel(player.guildId); // sobrou de uma call anterior? (ex.: o PC desligou de repente)
+  // (Promise.resolve: sem o canal no cache, o falarNoChat não devolve nada)
+  Promise.resolve(falarNoChat(player, `🐝 Cheguei em <#${canal.id}> · painel: <${PAINEL_URL}>`)).then((mensagem) => {
+    if(!mensagem) return;
+    guardarLink(player.guildId, mensagem.channelId, mensagem.id);
+    // o bot saiu da call antes da mensagem chegar ao Discord: apaga já
+    if(client.lavalink.getPlayer(player.guildId) !== player) apagarLinkDoPainel(player.guildId);
+  });
   return { player, criadoAgora: true };
 }
 
@@ -270,6 +284,8 @@ client.lavalink.on('playerDestroy', (player, motivo) => {
   // a lib remove o player do manager ANTES de emitir este evento,
   // então o painel recebe { atual: null, proximas: [] } (bot fora da call)
   notificar(player.guildId);
+  // fora da call, o link do painel não leva a nada: a mensagem "Cheguei" sai do chat
+  apagarLinkDoPainel(player.guildId);
 
   // qualquer outro motivo veio da lib: alguém desconectou o bot pelo Discord ("Disconnected"),
   // o canal foi apagado, o Lavalink caiu...
@@ -296,6 +312,10 @@ client.on(Events.InteractionCreate, (interaction) => comandos.tratar(interaction
 client.once(Events.ClientReady, async (c) => {
   console.log(`Bot online como ${c.user.tag}`);
   await client.lavalink.init({ id: c.user.id, username: c.user.username });
+
+  // Acabou de ligar: o bot não está em call nenhuma. Um link do painel anotado aqui ficou de
+  // quando o XIXICA foi fechado à força (sem tempo de apagar): apaga agora.
+  for(const guildId of servidoresComLink()) apagarLinkDoPainel(guildId);
 
   // Comandos em dia: se a lista mudou desde a última vez que foi enviada ao Discord (ex.: o
   // projeto foi atualizado), envia de novo. Com GUILD_ID no .env valem só naquele servidor;
@@ -332,6 +352,8 @@ async function desligar(sinal) {
   // oxlint-disable-next-line unicorn/no-useless-spread
   for(const player of [...client.lavalink.players.values()]){
     await falarNoChat(player, 'Fui desligado, até a próxima 👋');
+    // espera o link sair antes de desconectar (o playerDestroy também tenta, mas sem esperar)
+    await apagarLinkDoPainel(player.guildId);
     await player.destroy(SAIDA.DESLIGANDO).catch(console.error);
   }
   await client.destroy();

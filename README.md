@@ -116,7 +116,7 @@ OAUTH INTEGRATION: To give youtube-source access to your account, go to https://
 
 Abra o link, digite o código e entre com a **conta Google secundária**. O XIXICA salva o login sozinho ("Login do YouTube feito e salvo"): das próximas vezes ele não pede mais.
 
-Pronto: entre numa call e use `/tocar`. O bot entra, toca e manda no chat o link do painel.
+Pronto: entre numa call e use `/tocar`. O bot entra, toca e manda no chat o link do painel. Quando ele sai da call, apaga essa mensagem: o link só fica no chat enquanto funciona (fora da call ele levaria a uma página de erro).
 
 ### No dia a dia
 
@@ -317,6 +317,7 @@ src/
   radio.js            o modo rádio
   historico.js        o que tocou (a retrospectiva)
   preferencias.js     os modos da call de cada servidor
+  links-do-painel.js  apaga do chat a mensagem com o link do painel quando o bot sai da call
   web.js              o servidor do painel (Express + Socket.IO)
   auth.js             o login com Discord (OAuth2)
   sessoes.js          as sessões de login (salvas em dados/, valem 1 semana)
@@ -338,7 +339,8 @@ scripts/
 lavalink/             Lavalink.jar + application.yml (criados sozinhos; ficam fora do git)
 dados/                criada sozinha, fora do git: os logins do painel (sessoes.json; apagar = deslogar
                       todo mundo), os modos (preferencias.json), o histórico (historico.json) e o
-                      registro dos comandos enviados ao Discord (comandos.json)
+                      registro dos comandos enviados ao Discord (comandos.json) e qual mensagem
+                      tem o link do painel (links-do-painel.json)
 testes/               os testes (npm test)
 docs/
   SPOTIFY.md          guia pra ligar os links do Spotify (opcional)

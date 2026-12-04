@@ -13,3 +13,4 @@ process.env.ARQUIVO_PREFERENCIAS = join(PASTA_DE_TESTE, 'preferencias.json');
 process.env.ARQUIVO_HISTORICO = join(PASTA_DE_TESTE, 'historico.json');
 process.env.ARQUIVO_SESSOES = join(PASTA_DE_TESTE, 'sessoes.json');
 process.env.ARQUIVO_COMANDOS = join(PASTA_DE_TESTE, 'comandos.json');
+process.env.ARQUIVO_LINKS = join(PASTA_DE_TESTE, 'links-do-painel.json');
