@@ -3,7 +3,8 @@ import { arrayMove } from '@dnd-kit/sortable';
 import { socket } from './socket.js';
 import Busca from './Busca.jsx';
 import Fila from './Fila.jsx';
-import { IconeAbelha, IconeRetrospectiva } from './Icones.jsx';
+import { useCor } from './cor.js';
+import { IconeAbelha, IconeLua, IconeRetrospectiva, IconeSol } from './Icones.jsx';
 import Modos from './Modos.jsx';
 import Retrospectiva from './Retrospectiva.jsx';
 import { ChuvaDeEmojis, FaixaDoTema, FundoDoTema } from './Tema.jsx';
@@ -45,6 +46,8 @@ export default function App() {
   // as piadas internas (temas.json do servidor, só depois do login); as do projeto estão no temas.js
   const [temasPrivados, setTemasPrivados] = useState([]);
   const [retrospectivaAberta, setRetrospectivaAberta] = useState(false);
+  // claro ou escuro (segue o sistema até a pessoa escolher no botão do topo; ver cor.js)
+  const [cor, trocarCor] = useCor();
 
   // Tema especial: a música atual é uma das "especiais"? Então o painel muda de cara até ela sair.
   // As piadas internas vêm primeiro: se as duas listas pegarem a mesma música, vale a de vocês.
@@ -377,25 +380,38 @@ export default function App() {
             {/* key: quando o nome muda, o h1 nasce de novo e entra com o 'surgir' (temas.css) */}
             <h1 key={tema?.textos?.titulo ?? 'XIXICA'}>{tema?.textos?.titulo ?? 'XIXICA'}</h1>
           </div>
-          {usuario && (
-            <div className="conta">
-              {/* a retrospectiva só abre com o painel conectado (é o bot que manda os números) */}
-              {conectado && fila?.naCall && (
-                <button
-                  type="button"
-                  className="botao-retrospectiva"
-                  onClick={() => setRetrospectivaAberta(true)}
-                  aria-label="Retrospectiva"
-                  title="Retrospectiva: o que tocou, as mais tocadas e quem mais pediu"
-                >
-                  <IconeRetrospectiva tamanho={17} />
-                </button>
-              )}
-              <span>{usuario.nome}</span>
-              {/* logout: o servidor apaga a sessão e o cookie, e volta pra cá */}
-              <a href="/auth/sair">Sair</a>
-            </div>
-          )}
+          {/* sempre aparece (até antes do login): o botão da cor é de quem está olhando */}
+          <div className="conta">
+            {/* claro ou escuro: mostra o ícone da cor pra onde vai (sol = passar pro claro) */}
+            <button
+              type="button"
+              className="botao-discreto"
+              onClick={trocarCor}
+              aria-label={cor === 'escuro' ? 'Usar o painel claro' : 'Usar o painel escuro'}
+              title={cor === 'escuro' ? 'Painel claro' : 'Painel escuro'}
+            >
+              {cor === 'escuro' ? <IconeSol tamanho={17} /> : <IconeLua tamanho={17} />}
+            </button>
+            {usuario && (
+              <>
+                {/* a retrospectiva só abre com o painel conectado (é o bot que manda os números) */}
+                {conectado && fila?.naCall && (
+                  <button
+                    type="button"
+                    className="botao-discreto"
+                    onClick={() => setRetrospectivaAberta(true)}
+                    aria-label="Retrospectiva"
+                    title="Retrospectiva: o que tocou, as mais tocadas e quem mais pediu"
+                  >
+                    <IconeRetrospectiva tamanho={17} />
+                  </button>
+                )}
+                <span>{usuario.nome}</span>
+                {/* logout: o servidor apaga a sessão e o cookie, e volta pra cá */}
+                <a href="/auth/sair">Sair</a>
+              </>
+            )}
+          </div>
         </header>
         {/* erro: "alert" (o leitor de tela interrompe); sucesso e aviso: "status" (discreto) */}
         {mensagem && (

@@ -47,7 +47,7 @@
   /* o que já usava --sans continua funcionando, agora na serifada do texto */
   --sans: var(--serif);
 
-  color-scheme: light dark;
+  color-scheme: light;
   font: 17px/1.45 var(--serif);
   color: var(--text);
   background: var(--bg);
@@ -66,25 +66,26 @@
   }
 }
 
-/* modo escuro automático, segue o sistema: o mesmo impresso, à luz de vela */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #16110c;
-    --surface: #1f1811;
-    --text: #efe3c9;
-    --muted: #a8957a;
-    --border: #3e3124;
-    --hover: #2a2017;
-    --accent: #dca047;
-    --sobre-destaque: #1a1209;
-    --danger: #e38b70;
-    --danger-bg: rgba(227, 139, 112, 0.12);
-    --ok: #a8c27a;
-    --ok-bg: rgba(168, 194, 122, 0.12);
-    --sombra: rgba(0, 0, 0, 0.5);
-    --vinil: #0b0806;
-    --grao: 0.28;
-  }
+/* Modo escuro: o mesmo impresso, à luz de vela. Vale com data-cor="escuro" no <html>, que
+   segue o sistema até a pessoa escolher outra cor no botão do topo (ver src/cor.js).
+   (color-scheme: as barras de rolagem e os campos do navegador acompanham a cor) */
+:root[data-cor='escuro'] {
+  color-scheme: dark;
+  --bg: #16110c;
+  --surface: #1f1811;
+  --text: #efe3c9;
+  --muted: #a8957a;
+  --border: #3e3124;
+  --hover: #2a2017;
+  --accent: #dca047;
+  --sobre-destaque: #1a1209;
+  --danger: #e38b70;
+  --danger-bg: rgba(227, 139, 112, 0.12);
+  --ok: #a8c27a;
+  --ok-bg: rgba(168, 194, 122, 0.12);
+  --sombra: rgba(0, 0, 0, 0.5);
+  --vinil: #0b0806;
+  --grao: 0.28;
 }
 
 *,

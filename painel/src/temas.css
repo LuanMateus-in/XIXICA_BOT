@@ -208,20 +208,19 @@
   font-family: var(--comic);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root[data-tema='zoeira'] {
-    --bg: #0c3a1d;
-    --surface: #124a26;
-    --text: #fff4b0;
-    --muted: #b9e3a6;
-    --border: #2fbf6b;
-    --hover: #165a2e;
-    --accent: #ff4fa8;
-    --sobre-destaque: #1a0010;
-    --danger: #ff8a80;
-    --ok: #b6f09c;
-  }
+:root[data-cor='escuro'][data-tema='zoeira'] {
+  --bg: #0c3a1d;
+  --surface: #124a26;
+  --text: #fff4b0;
+  --muted: #b9e3a6;
+  --border: #2fbf6b;
+  --hover: #165a2e;
+  --accent: #ff4fa8;
+  --sobre-destaque: #1a0010;
+  --danger: #ff8a80;
+  --ok: #b6f09c;
 }
+
 
 /* confete: três camadas de bolinhas (rosa, azul, verde) em grades desencontradas */
 :root[data-tema='zoeira'] body {

@@ -216,7 +216,8 @@ No **painel**, quem estiver na call entra com o Discord e consegue:
 - arrastar a fila pela alça ⠿ pra mudar a ordem;
 - remover músicas;
 - ligar e desligar os modos da call (as caixinhas embaixo da música atual);
-- abrir a **Retrospectiva** (no topo, ao lado do seu nome) e pôr de volta na fila qualquer música que já tocou.
+- abrir a **Retrospectiva** (o relógio no topo, ao lado do seu nome) e pôr de volta na fila qualquer música que já tocou;
+- trocar entre o painel claro e o escuro (o sol ou a lua no topo). Sem escolher, ele segue o claro/escuro do sistema; a escolha fica guardada no navegador de cada pessoa.
 
 As suas músicas na fila ficam marcadas com um filete de mel na margem.
 

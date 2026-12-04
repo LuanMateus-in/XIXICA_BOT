@@ -5,6 +5,18 @@
     <link rel="icon" type="image/png" href="/icone.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>XIXICA - Painel</title>
+    <script>
+      // A cor (claro ou escuro) marcada antes de a página aparecer, pra não piscar na cor
+      // errada: a escolha guardada, ou a do sistema. É a mesma conta do src/cor.js.
+      (function () {
+        var escolha = null;
+        try {
+          escolha = localStorage.getItem('xixica-cor');
+        } catch (erro) {}
+        var escuro = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.cor = escolha === 'claro' || escolha === 'escuro' ? escolha : escuro ? 'escuro' : 'claro';
+      })();
+    </script>
   </head>
   <body>
     <div id="root">
