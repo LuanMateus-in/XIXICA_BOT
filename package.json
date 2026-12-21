@@ -1,6 +1,6 @@
 {
   "name": "xixica",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Bot de música para Discord com painel web: busca, fila arrastável, playlists e login com Discord",
   "author": "Luan Mateus",
   "private": true,
