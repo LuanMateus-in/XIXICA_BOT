@@ -15,3 +15,5 @@ dados/
 temas/
 # configurações locais de ferramentas (ex.: Claude Code)
 .claude/
+# a versão portátil montada pelo npm run empacotar (vai pra página de Releases, não pro git)
+pacote/

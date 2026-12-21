@@ -4,6 +4,29 @@ rem O que ele faz esta no scripts\instalar.js. Aqui so garante o Node.js, que ro
 title Instalar XIXICA
 cd /d "%~dp0"
 
+rem Aberto de dentro do ZIP, sem extrair: o Windows tira so este arquivo do ZIP, e o resto
+rem do XIXICA nao vem junto. Explica o que fazer, em vez de dar um erro estranho.
+if not exist "scripts\iniciar.js" (
+  echo.
+  echo  Voce abriu o XIXICA de dentro do arquivo ZIP, sem extrair.
+  echo  Ele so funciona depois de extraido:
+  echo.
+  echo  1. Feche esta janela.
+  echo  2. Clique com o botao DIREITO no arquivo XIXICA-portatil.zip
+  echo     e escolha "Extrair tudo..." e depois "Extrair".
+  echo  3. Na pasta que aparecer, de dois cliques no "Instalar XIXICA.bat".
+  echo.
+  pause
+  exit /b 1
+)
+
+rem versao portatil (o ZIP da pagina de Releases): o Node ja vem na pasta runtime\
+if exist "runtime\node\node.exe" (
+  "%~dp0runtime\node\node.exe" scripts\instalar.js
+  pause
+  exit /b
+)
+
 where node >nul 2>nul
 if not errorlevel 1 goto instalar
 

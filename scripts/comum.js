@@ -20,6 +20,50 @@ export const LINK_LAVALINK = `https://github.com/lavalink-devs/Lavalink/releases
 export const NODE_MINIMO = 22;
 export const JAVA_MINIMO = 17;
 
+// ---------- versão portátil ----------
+// O ZIP da página de Releases (montado pelo scripts/empacotar.js) já traz tudo dentro da pasta:
+// o Node e o Java em runtime/, as dependências e o painel prontos. Quem baixa não instala nada
+// no Windows, e o Java ou o Node que já existirem no PC não atrapalham.
+// Ele se reconhece pelo portatil.json (que só existe no ZIP), com a versão.
+export const PORTATIL = existsSync(RAIZ + 'portatil.json');
+export const versaoPortatil = () => (PORTATIL ? JSON.parse(readFileSync(RAIZ + 'portatil.json', 'utf8')).versao : null);
+// o projeto no GitHub (é de lá que a versão portátil baixa as atualizações)
+export const REPOSITORIO_GITHUB = 'LuanMateus-in/XIXICA_BOT';
+// A Release mais nova no GitHub: { versao: '1.2.0', zip: { nome, url, tamanho } | null, notas },
+// ou null se não deu pra consultar (sem internet, ou ainda não existe nenhuma Release).
+export async function ultimaRelease() {
+  try {
+    const resposta = await fetch(`https://api.github.com/repos/${REPOSITORIO_GITHUB}/releases/latest`, {
+      headers: { 'User-Agent': 'XIXICA', Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!resposta.ok) return null;
+    const release = await resposta.json();
+    const zip = release.assets?.find((a) => /^XIXICA-portatil.*\.zip$/.test(a.name));
+    return {
+      versao: release.tag_name.replace(/^v/, ''),
+      zip: zip ? { nome: zip.name, url: zip.browser_download_url, tamanho: zip.size } : null,
+      notas: release.body ?? '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+// a versão a é mais nova que a b? ('1.10.0' > '1.9.2')
+export function versaoMaisNova(a, b) {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+  }
+  return false;
+}
+
+// O Java que roda o Lavalink: o da pasta runtime/ (versão portátil) ou o instalado no PC.
+const JAVA_DA_PASTA = `${RAIZ}runtime/java/bin/java.exe`;
+export const JAVA = existsSync(JAVA_DA_PASTA) ? JAVA_DA_PASTA : 'java';
+
 // ---------- cores no terminal ----------
 export const cor = {
   verde: (t) => `\x1b[32m${t}\x1b[0m`,
@@ -112,7 +156,7 @@ export function tokenDaLinha(linha) {
 
 // ---------- baixar o Lavalink ----------
 
-// Baixa o Lavalink.jar (uns 80 MB) do GitHub do Lavalink. aoAndar(porcentagem) mostra o progresso.
+// Baixa o Lavalink.jar (uns 100 MB) do GitHub do Lavalink. aoAndar(porcentagem) mostra o progresso.
 // Baixa num arquivo .parte e só troca no fim: um download interrompido não deixa um .jar quebrado.
 export async function baixarLavalink(aoAndar = () => {}) {
   const resposta = await fetch(LINK_LAVALINK);
@@ -143,9 +187,9 @@ export async function baixarLavalink(aoAndar = () => {}) {
 
 // ---------- programas instalados ----------
 
-// a versão "grande" do Java instalado (17, 21, 25...), ou null se não tiver Java
+// a versão "grande" do Java que o XIXICA usa (17, 21, 25...), ou null se não tiver Java
 export function versaoDoJava() {
-  const java = spawnSync('java', ['-version'], { encoding: 'utf8' });
+  const java = spawnSync(JAVA, ['-version'], { encoding: 'utf8' });
   if (java.error) return null;
   // "openjdk version "21.0.5"" ou, nas antigas, "java version "1.8.0_401"" (= 8)
   const achou = `${java.stderr}${java.stdout}`.match(/version "(\d+)(?:\.(\d+))?/);
@@ -191,9 +235,10 @@ export function dependenciasFaltando(pasta) {
   return [];
 }
 
-// as dependências do bot e do painel estão em dia?
+// As dependências do bot e do painel estão em dia? (A versão portátil traz o painel já pronto,
+// sem as dependências dele: só as do bot contam.)
 export const dependenciasEmDia = () =>
-  dependenciasFaltando(RAIZ).length === 0 && dependenciasFaltando(`${RAIZ}painel`).length === 0;
+  dependenciasFaltando(RAIZ).length === 0 && (PORTATIL || dependenciasFaltando(`${RAIZ}painel`).length === 0);
 
 // Roda o "npm install" na pasta do projeto (instala o bot e, pelo postinstall, o painel).
 // aoEscrever(linha) recebe a saída. Devolve true se deu certo.

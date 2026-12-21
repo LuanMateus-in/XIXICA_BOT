@@ -6,6 +6,8 @@
 
 Bot de música para Discord com um **painel web** onde todo mundo da call controla a fila, ao vivo, pelo navegador ou pelo celular.
 
+**[⬇ Baixar o XIXICA pra Windows](https://github.com/LuanMateus-in/XIXICA_BOT/releases/latest/download/XIXICA-portatil.zip)** (versão portátil, uns 95 MB) · [como instalar](#instalação)
+
 ![O painel: a música tocando no toca-discos, a fila revezando entre quem pediu e uma votação pra pular em andamento](docs/imagens/painel-claro.webp)
 
 <table>
@@ -73,7 +75,7 @@ Por isso, o jeito mais confiável é rodar **num computador da sua casa** (inter
 - Uma conta Google **secundária**: o YouTube exige login, e não vale arriscar a sua conta principal.
 - (Opcional) Uma conta grátis no [ngrok](https://ngrok.com), pros amigos abrirem o painel de fora da sua casa.
 
-O resto (Node.js, Java, Git, Lavalink, senhas) o instalador resolve sozinho.
+O resto é resolvido sozinho: a versão portátil já traz o Node.js e o Java dentro da pasta, e o instalador cuida do Lavalink e das senhas.
 
 ---
 
@@ -81,24 +83,39 @@ O resto (Node.js, Java, Git, Lavalink, senhas) o instalador resolve sozinho.
 
 ### 1. Baixar o projeto
 
-Com o Git:
+**O jeito mais fácil: a versão portátil.**
+
+1. **[Clique aqui pra baixar o XIXICA-portatil.zip](https://github.com/LuanMateus-in/XIXICA_BOT/releases/latest/download/XIXICA-portatil.zip)** (uns 95 MB).
+   Se for pela página de [Releases](https://github.com/LuanMateus-in/XIXICA_BOT/releases/latest), baixe o **XIXICA-portatil.zip**, não o "Source code" (esse é só o código, sem o que o XIXICA precisa pra funcionar).
+2. Clique com o **botão direito** no arquivo baixado e escolha **Extrair tudo...** e depois **Extrair**. Escolha uma pasta fácil de achar, como Documentos.
+   Não abra os arquivos direto de dentro do ZIP: eles só funcionam depois de extraídos (se abrir, o próprio XIXICA avisa).
+3. Abra a pasta que apareceu e siga pro passo 2, aqui embaixo.
+
+Se aparecer **"O Windows protegeu o computador"** ao abrir algum arquivo do XIXICA: clique em **Mais informações** e depois em **Executar assim mesmo**. Isso aparece com qualquer programa baixado da internet que não seja de uma empresa grande, e só na primeira vez: o instalador tira o aviso dos outros arquivos da pasta.
+
+A versão portátil já traz o Node.js e o Java 21 dentro da pasta:
+- nada é instalado no Windows;
+- um Java ou um Node antigo que já exista no PC não atrapalha (é o erro mais comum em instalações novas);
+- não precisa de Git: o `Atualizar XIXICA.bat` baixa as versões novas sozinho.
+
+**Ou com o Git**, pra quem quer mexer no código:
 ```
 git clone https://github.com/LuanMateus-in/XIXICA_BOT.git
 ```
-Ou pelo botão **Code > Download ZIP** no GitHub, e extraia. Tanto faz: o atualizador conserta a pasta de ZIP na primeira vez.
+Nesse caso o instalador instala o Node.js, o Java e o Git no Windows, se faltarem.
 
 ### 2. Dois cliques no `Instalar XIXICA.bat`
 
 Ele está na pasta do projeto. Faz sozinho:
-- instala o que faltar (Node.js, Java e Git, pelo instalador de programas do Windows);
-- instala as dependências e baixa o Lavalink (o programa que toca o áudio);
+- na versão com Git: instala o que faltar (Node.js, Java e Git, pelo instalador de programas do Windows) e as dependências (na portátil, tudo isso já vem pronto);
+- baixa o Lavalink (o programa que toca o áudio);
 - cria a senha entre o bot e o Lavalink (ninguém precisa digitar);
 - cria o atalho **XIXICA** na Área de Trabalho e no Menu Iniciar.
 
 E pergunta só o que não dá pra adivinhar, abrindo a página certa em cada passo:
 1. **O token do bot.** Se ainda não criou o bot: no [Developer Portal](https://discord.com/developers/applications), **New Application**, e no menu **Bot**, **Reset Token**. O resto do app (o Application ID) ele descobre pelo token.
 2. **O Client Secret** (o login do painel): em **OAuth2 > Reset Secret**.
-3. **Se os amigos vão usar o painel de fora**: aí ele pede o *authtoken* e o domínio grátis do ngrok.
+3. **Se os amigos vão abrir o painel de outras casas.** Na dúvida, responda "não": o bot funciona do mesmo jeito, e dá pra ligar depois rodando o instalador de novo. Se responder "sim", ele instala o ngrok e pede o *authtoken* e o domínio grátis da sua conta.
 
 Cada valor é conferido no Discord (ou no ngrok) na hora: um token errado é avisado ali, não quando o bot não ligar. Os segredos aparecem como `****` enquanto você cola.
 
@@ -114,7 +131,7 @@ O instalador oferece ligar no fim (ou: dois cliques no `XIXICA.bat`). Na primeir
 OAUTH INTEGRATION: To give youtube-source access to your account, go to https://www.google.com/device and enter code XXX-XXX-XXXX
 ```
 
-Abra o link, digite o código e entre com a **conta Google secundária**. O XIXICA salva o login sozinho ("Login do YouTube feito e salvo"): das próximas vezes ele não pede mais.
+O XIXICA destaca isso em amarelo, abre a página no navegador e já deixa o código copiado: é só colar (Ctrl+V) e entrar com a **conta Google secundária**. Pelo ícone perto do relógio, o código aparece numa notificação. O XIXICA salva o login sozinho ("Login do YouTube feito e salvo"): das próximas vezes ele não pede mais.
 
 Pronto: entre numa call e use `/tocar`. O bot entra, toca e manda no chat o link do painel. Quando ele sai da call, apaga essa mensagem: o link só fica no chat enquanto funciona (fora da call ele levaria a uma página de erro).
 
@@ -135,7 +152,11 @@ Quando fica pronto, quando dá erro e quando o YouTube pede login, aparece uma n
 
 ### Atualizar
 
-Dois cliques no `Atualizar XIXICA.bat` (ou **Atualizar o XIXICA** no ícone). Ele:
+Dois cliques no `Atualizar XIXICA.bat` (ou **Atualizar o XIXICA** no ícone).
+
+**Na versão portátil**, ele baixa o ZIP da versão mais nova da página de Releases, troca os arquivos e mostra o que mudou. O seu `.env`, `dados/`, `temas/`, `logs/` e o login do YouTube (no `lavalink/application.yml`) ficam.
+
+**Na versão com Git**, ele:
 - baixa a versão mais nova do GitHub e mostra o que mudou;
 - conserta sozinho pastas que vieram em ZIP, que estão no ramo errado ou que dão "no tracking information" no `git pull`;
 - instala as dependências novas;
@@ -267,6 +288,20 @@ Testa a fila, a fila justa, a votação, o histórico, a rádio, os eventos do p
 
 No GitHub, eles rodam sozinhos a cada push (GitHub Actions, em `.github/workflows/testes.yml`), no Node 22 e na LTS mais nova, junto com o lint e o build do painel. O selo **testes** no topo deste README mostra o resultado do último push.
 
+## Publicar uma versão nova (pra quem mantém o projeto)
+
+A versão portátil é montada e publicada pelo GitHub Actions (`.github/workflows/release.yml`), num Windows limpo:
+1. Mude a `"version"` do `package.json` (por exemplo, pra `1.1.0`) e faça o commit.
+2. Marque a versão e mande pro GitHub:
+   ```
+   git tag v1.1.0
+   git push origin v1.1.0
+   ```
+3. Em alguns minutos, a Release `v1.1.0` aparece na página de Releases com o `XIXICA-portatil.zip`. O texto dela tem as instruções pra quem baixa (`.github/release-notas.md`) e a lista dos commits desde a versão anterior. Se um teste falhar, nada é publicado.
+4. O link de download do topo deste README passa a baixar a versão nova sozinho, e quem já tem o XIXICA recebe um aviso de versão nova ao ligar.
+
+A tag tem que ser igual à versão do `package.json`. Pra montar o ZIP aqui mesmo, sem publicar: `npm run empacotar` (sai em `pacote/`, fora do git; precisa de Windows).
+
 ## Problemas comuns
 
 **Primeiro passo pra qualquer problema:** no ícone perto do relógio, **Conferir instalação** (ou `npm run diagnostico`). Ele confere o Node, o Java, as dependências, se o painel compila, o token, o Client Secret, se o bot está no servidor, o `GUILD_ID`, a senha e o login do Lavalink, o ngrok e se o painel abre de fora, e diz como consertar cada coisa.
@@ -330,6 +365,8 @@ XIXICA.bat            liga com janela (scripts/iniciar.js)
 scripts/
   instalar.js         o assistente de instalação (npm run instalar)
   atualizar.js        baixa a versão nova do GitHub e conserta a pasta (npm run atualizar)
+  atualizar-portatil.js  o mesmo, na versão portátil: baixa o ZIP novo da página de Releases
+  empacotar.js        monta o ZIP da versão portátil (npm run empacotar)
   diagnostico.js      confere a instalação inteira (npm run diagnostico)
   comum.js            o que os scripts acima e o iniciar.js usam em comum
   iniciar.js          conserta o que der, e liga Lavalink, bot e túnel numa janela só

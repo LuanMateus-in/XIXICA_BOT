@@ -1,0 +1,65 @@
+# Publica uma versão nova: quando uma tag "v..." chega no GitHub (ex.: v1.2.0), o GitHub monta a
+# versão portátil num Windows limpo e cria a Release com o ZIP anexado.
+# Pra publicar (quem mantém o projeto):
+#   1. muda a "version" do package.json (ex.: 1.2.0) e faz o commit;
+#   2. git tag v1.2.0  e  git push origin v1.2.0
+# A tag tem que ser igual à versão do package.json (o empacotar.js confere).
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # criar a Release e anexar o ZIP
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # o histórico todo: o texto da Release lista os commits desde a versão anterior
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            painel/package-lock.json
+
+      # instala o bot e, pelo postinstall, o painel (o build do painel precisa)
+      - name: Dependências
+        run: npm ci
+
+      # não publica uma versão com teste quebrado
+      - name: Testes
+        run: npm test
+
+      - name: Monta o ZIP portátil
+        run: npm run empacotar
+
+      # O texto da Release: as instruções pra quem baixa (.github/release-notas.md) e, depois do
+      # título "O que mudou", os commits desde a versão anterior. (O atualizador da versão
+      # portátil mostra só o que vem depois desse título.)
+      - name: Publica a Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ANTERIOR=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          {
+            cat .github/release-notas.md
+            echo
+            echo "## O que mudou"
+            echo
+            if [ -n "$ANTERIOR" ]; then
+              git log --no-merges --format='- %s' "${ANTERIOR}..${GITHUB_REF_NAME}"
+            else
+              echo "- Primeira versão portátil do XIXICA: o Node e o Java vêm dentro da pasta."
+            fi
+          } > notas.md
+          gh release create "$GITHUB_REF_NAME" pacote/XIXICA-portatil.zip \
+            --title "XIXICA ${GITHUB_REF_NAME}" \
+            --notes-file notas.md

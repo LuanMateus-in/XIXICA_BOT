@@ -9,13 +9,14 @@
 // Se o Lavalink, o bot ou o túnel caírem sozinhos, eles são religados.
 // Com --bandeja (usado pelo ícone perto do relógio, scripts/bandeja.ps1) roda sem janela:
 // quem desliga é a bandeja, mandando "desligar" pela entrada padrão.
-import { spawn } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { connect } from 'node:net';
 import { createInterface } from 'node:readline';
 import {
-  ARQUIVO_JAR, ARQUIVO_YML, RAIZ, VERSAO_LAVALINK, baixarLavalink, criarYml, dependenciasEmDia, gerarSenha,
-  gravarEnv, gravarSenhaNoYml, rodarNpmInstall, salvarRefreshToken, senhaDoYml, tokenDaLinha,
+  ARQUIVO_JAR, ARQUIVO_YML, JAVA, PORTATIL, RAIZ, VERSAO_LAVALINK, baixarLavalink, criarYml, dependenciasEmDia, gerarSenha,
+  gravarEnv, gravarSenhaNoYml, rodarNpmInstall, salvarRefreshToken, senhaDoYml, tokenDaLinha, ultimaRelease, versaoMaisNova,
+  versaoPortatil,
 } from './comum.js';
 
 // lê o .env (portas, endereços); o bot lê o mesmo arquivo sozinho
@@ -42,7 +43,10 @@ let encerrando = false;
 let logGeral = null; // logs/xixica.log: o mesmo que aparece na janela (a bandeja abre ele em "Ver logs")
 
 // ---------- mensagens na janela ----------
-const cores = { bot: '\x1b[36m', lavalink: '\x1b[35m', ngrok: '\x1b[34m', xixica: '\x1b[32m', erro: '\x1b[31m', fim: '\x1b[0m' };
+const cores = {
+  bot: '\x1b[36m', lavalink: '\x1b[35m', ngrok: '\x1b[34m', xixica: '\x1b[32m', erro: '\x1b[31m',
+  youtube: '\x1b[33m', novidade: '\x1b[33m', fim: '\x1b[0m',
+};
 function dizer(origem, texto) {
   const cor = cores[origem] ?? '';
   console.log(`${cor}[${origem}]${cores.fim} ${texto}`);
@@ -73,6 +77,8 @@ function maisNovo(pasta) {
 
 // ---------- 2. build do painel ----------
 async function prepararPainel() {
+  // a versão portátil traz o painel pronto (e nem tem o código dele pra gerar de novo)
+  if (PORTATIL) return;
   const indice = `${PASTA_PAINEL}/dist/index.html`;
   const desatualizado =
     !existsSync(indice) ||
@@ -133,15 +139,52 @@ function ligar(nome, comando, args, { cwd, mostrarLinha = () => true, logArquivo
 
 // O Lavalink escreve MUITA coisa. Na janela aparece só o que importa; o resto vai pro
 // logs/lavalink.log (pra investigar quando algo der errado com o YouTube).
-// (A linha com o refresh token do YouTube não aparece: o token é salvo sozinho, ver aoLigar.)
+// (As linhas do login do YouTube não aparecem como vêm: o código ganha um destaque próprio, e
+// o refresh token é salvo sozinho. Ver loginDoYoutube.)
 function linhaImportanteDoLavalink(linha) {
-  if (tokenDaLinha(linha)) return false;
+  if (tokenDaLinha(linha) || codigoDoLogin(linha)) return false;
   return /ERROR|APPLICATION FAILED|OAUTH INTEGRATION|refresh token|failed:|Lavalink is ready/.test(linha);
 }
 
-// Depois do login do YouTube, o Lavalink escreve o "refresh token". Salvando ele no
-// application.yml, o login vale pras próximas vezes (antes, era preciso copiar e colar na mão).
-function guardarLoginDoYoutube(linha) {
+// Na primeira vez, o Lavalink pede o login do YouTube assim (no meio de dezenas de linhas em inglês):
+// "OAUTH INTEGRATION: To give youtube-source access to your account, go to https://www.google.com/device and enter code ABC-DEF-GHI"
+// Devolve { endereco, codigo }, ou null se a linha não é essa.
+function codigoDoLogin(linha) {
+  const achou = linha.match(/go to (https?:\/\/\S+) and enter code (\S+)/i);
+  return achou ? { endereco: achou[1], codigo: achou[2] } : null;
+}
+
+// abre um endereço no navegador padrão
+function abrirNoNavegador(endereco) {
+  const [comando, args] = process.platform === 'win32'
+    ? ['rundll32', ['url.dll,FileProtocolHandler', endereco]]
+    : [process.platform === 'darwin' ? 'open' : 'xdg-open', [endereco]];
+  spawn(comando, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+}
+
+// O login do YouTube, nas duas pontas:
+// - o pedido: em vez da linha perdida no meio do texto, um destaque em português, o navegador
+//   aberto na página certa e o código já copiado (é só colar). Na bandeja, vira uma notificação
+//   (ela reconhece a linha "[youtube] Código:");
+// - a resposta: depois do login, o Lavalink escreve o "refresh token". Salvando ele no
+//   application.yml, o login vale pras próximas vezes (antes, era preciso copiar e colar na mão).
+let jaPediuOLogin = false;
+function loginDoYoutube(linha) {
+  const pedido = codigoDoLogin(linha);
+  if (pedido && !jaPediuOLogin) {
+    jaPediuOLogin = true;
+    const copiado = process.platform === 'win32' && spawnSync('clip', { input: pedido.codigo }).status === 0;
+    abrirNoNavegador(pedido.endereco);
+    dizer('youtube', '==============================================================');
+    dizer('youtube', 'FALTA UM PASSO: o YouTube precisa de um login (só desta vez).');
+    dizer('youtube', `1. Abri no navegador a página ${pedido.endereco}`);
+    dizer('youtube', `2. Digite este código${copiado ? ' (já está copiado: é só colar com Ctrl+V)' : ''}:`);
+    dizer('youtube', `Código: ${pedido.codigo}`);
+    dizer('youtube', '3. Entre com a conta Google SECUNDÁRIA (não use a sua conta principal).');
+    dizer('youtube', 'Pronto: o XIXICA guarda o login sozinho e não pede mais.');
+    dizer('youtube', '==============================================================');
+    return;
+  }
   const token = tokenDaLinha(linha);
   if (!token) return;
   if (salvarRefreshToken(token)) {
@@ -161,11 +204,11 @@ async function ligarLavalink() {
     return;
   }
   dizer('lavalink', 'Ligando (leva uns 15 segundos)...');
-  ligar('lavalink', 'java', ['-jar', 'Lavalink.jar'], {
+  ligar('lavalink', JAVA, ['-jar', 'Lavalink.jar'], {
     cwd: PASTA_LAVALINK,
     mostrarLinha: linhaImportanteDoLavalink,
     logArquivo: `${PASTA_LOGS}/lavalink.log`,
-    aoLigar: guardarLoginDoYoutube,
+    aoLigar: loginDoYoutube,
     seNaoExistir: 'O Java não está instalado (o Lavalink precisa dele). Rode o "Instalar XIXICA.bat": ele instala.',
   });
   // espera a porta abrir (= pronto pra receber o bot), por até 1 minuto
@@ -184,10 +227,25 @@ function ligarBot() {
     aoLigar: (linha) => {
       if (linha.startsWith('Bot online')) {
         dizer('xixica', `Tudo ligado! Painel: ${PAINEL_URL}`);
+        // o próximo passo: sem isto, muita gente fica olhando a janela sem saber o que fazer
+        dizer('xixica', 'Agora: entre numa call no Discord e digite /tocar e o nome de uma música.');
+        dizer('xixica', '(Se o /tocar ainda não aparecer no Discord, espere uns minutos e abra o Discord de novo.)');
         if (!MODO_BANDEJA) dizer('xixica', 'Pra desligar: feche esta janela ou aperte Ctrl+C.');
+        // daqui a pouco (depois da notificação do "ligado"), confere se tem versão nova
+        setTimeout(avisarSeTemVersaoNova, 15000).unref();
       }
     },
   });
+}
+
+// Tem uma versão nova no GitHub? Avisa (na bandeja, vira uma notificação: ela reconhece a
+// linha "[novidade]"). Compara com a versão desta pasta: a da versão portátil, ou a do
+// package.json. Sem internet ou sem nenhuma versão publicada: não diz nada.
+async function avisarSeTemVersaoNova() {
+  const atual = versaoPortatil() ?? JSON.parse(readFileSync(RAIZ + 'package.json', 'utf8')).version;
+  const release = await ultimaRelease();
+  if (!release || !versaoMaisNova(release.versao, atual)) return;
+  dizer('novidade', `Tem uma versão nova do XIXICA (${release.versao}). Pra atualizar: no ícone perto do relógio, "Atualizar o XIXICA" (ou dois cliques no "Atualizar XIXICA.bat").`);
 }
 
 // O túnel do ngrok: dá ao painel o endereço público do PAINEL_URL (os amigos acessam por ele).
@@ -259,6 +317,11 @@ async function consertarInstalacao() {
   }
 
   // dependências faltando ou desatualizadas (ex.: atualizou o projeto e não rodou o npm install)
+  // (a versão portátil já traz tudo: se falta algo, o ZIP veio incompleto)
+  if (!dependenciasEmDia() && PORTATIL) {
+    dizer('erro', 'Faltam arquivos do XIXICA nesta pasta. Baixe o ZIP de novo na página de Releases e descompacte por cima (o .env e os dados ficam).');
+    return false;
+  }
   if (!dependenciasEmDia()) {
     dizer('xixica', 'Instalando as dependências que faltam (npm install, leva um minuto)...');
     const deuCerto = await rodarNpmInstall((linha) => logGeral?.write(linha + '\n'));
@@ -271,7 +334,7 @@ async function consertarInstalacao() {
 
   if (!LAVALINK_LOCAL) return true;
   if (!existsSync(ARQUIVO_JAR)) {
-    dizer('lavalink', `Baixando o Lavalink ${VERSAO_LAVALINK} (uns 80 MB, só desta vez)...`);
+    dizer('lavalink', `Baixando o Lavalink ${VERSAO_LAVALINK} (uns 100 MB, só desta vez)...`);
     try {
       await baixarLavalink((porcentagem) => porcentagem >= 0 && porcentagem % 25 === 0 && dizer('lavalink', `${porcentagem}%`));
     } catch (erro) {

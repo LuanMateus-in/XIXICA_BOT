@@ -45,6 +45,8 @@ public class XixicaBandeja : ApplicationContext
     static readonly Regex Cores = new Regex(@"\x1b\[[0-9;]*m");
 
     readonly string raiz;
+    // o Node que roda o XIXICA: o da pasta runtime\ (versão portátil) ou o instalado no PC
+    readonly string node;
     readonly NotifyIcon icone;
     readonly Icon iconeDesligado, iconeLigando, iconeLigado;
     readonly ToolStripMenuItem itemEstado, itemPainel, itemLigar, itemDesligar, itemFechar;
@@ -64,6 +66,8 @@ public class XixicaBandeja : ApplicationContext
     public XixicaBandeja(string raiz)
     {
         this.raiz = raiz;
+        string nodeDaPasta = Path.Combine(raiz, @"runtime\node\node.exe");
+        node = File.Exists(nodeDaPasta) ? nodeDaPasta : "node";
         // a foto do bot (gerada pelo npm run atalho) ou, sem ela, o ícone padrão
         string[] fotos = Directory.GetFiles(Path.Combine(raiz, "scripts"), "xixica-avatar*.ico");
         string arquivoIcone = fotos.Length > 0 ? fotos[0] : Path.Combine(raiz, @"scripts\xixica.ico");
@@ -89,7 +93,7 @@ public class XixicaBandeja : ApplicationContext
         itemLogs.DropDownItems.Add("Abrir a pasta", null, delegate { Abrir(Path.Combine(raiz, "logs")); });
         // abrem numa janela, porque mostram um relatório (e o atualizar faz perguntas)
         ToolStripMenuItem itemConferir = new ToolStripMenuItem("Conferir instalação", null, delegate {
-            Janela("/c title Conferir o XIXICA & node scripts\\diagnostico.js & pause");
+            Janela("/c title Conferir o XIXICA & \"" + node + "\" scripts\\diagnostico.js & pause");
         });
         // atualizar precisa do XIXICA desligado: desliga com educação e fecha o ícone; o
         // atualizador espera ele terminar e, no fim, oferece ligar de novo
@@ -136,7 +140,7 @@ public class XixicaBandeja : ApplicationContext
         desligarPedido = false;
         errosAoLigar.Clear();
         painelUrl = null;
-        ProcessStartInfo info = new ProcessStartInfo("node", @"scripts\iniciar.js --bandeja");
+        ProcessStartInfo info = new ProcessStartInfo(node, @"scripts\iniciar.js --bandeja");
         info.WorkingDirectory = raiz;
         info.UseShellExecute = false;
         info.CreateNoWindow = true;
@@ -247,7 +251,7 @@ public class XixicaBandeja : ApplicationContext
                 estado = Estado.Ligado;
                 Atualizar();
                 cliqueAbreLog = false;
-                Balao("XIXICA ligado", "Painel: " + painelUrl, ToolTipIcon.Info);
+                Balao("XIXICA ligado", "Entre numa call no Discord e use /tocar. Painel: " + painelUrl, ToolTipIcon.Info);
             }
             else if (linha.StartsWith("[erro]"))
             {
@@ -255,11 +259,24 @@ public class XixicaBandeja : ApplicationContext
                 if (estado == Estado.Ligando) errosAoLigar.Add(texto);
                 avisosPendentes.Add(texto);
             }
-            else if (linha.Contains("OAUTH INTEGRATION"))
+            else if (linha.StartsWith("[youtube] C"))
             {
-                // primeira vez: o Lavalink pede o login do YouTube (o código fica no log)
-                cliqueAbreLog = true;
-                Balao("O YouTube pediu login", "Clique aqui pra ver o link e o código (no fim do log).", ToolTipIcon.Warning);
+                // primeira vez: o YouTube pede um login. O iniciar.js já abriu a página no
+                // navegador e copiou o código; a notificação mostra o código também.
+                Match codigo = Regex.Match(linha, @"digo: (\S+)");
+                if (codigo.Success)
+                {
+                    cliqueAbreLog = true;
+                    Balao("Falta um passo: o login do YouTube",
+                        "Abri a página no navegador. Digite o código " + codigo.Groups[1].Value +
+                        " (já copiado: Ctrl+V) e entre com a conta Google secundária.", ToolTipIcon.Warning);
+                }
+            }
+            else if (linha.StartsWith("[novidade]"))
+            {
+                // tem versão nova no GitHub
+                cliqueAbreLog = false;
+                Balao("Tem uma versão nova do XIXICA", linha.Substring(10).Trim(), ToolTipIcon.Info);
             }
         }
     }

@@ -8,11 +8,14 @@
 // e application.yml) ficam fora do git.
 // Mudanças feitas à mão nos arquivos do projeto: só são substituídas se a pessoa confirmar, e
 // antes ficam guardadas num backup do git (dá pra recuperar).
+// A versão portátil (o ZIP da página de Releases) não usa o Git: ela baixa o ZIP novo (ver
+// atualizar-portatil.js).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { createInterface } from 'node:readline/promises';
-import { RAIZ, cor, dependenciasEmDia, existePrograma, lerEnv, rodarNpmInstall } from './comum.js';
+import { atualizarPeloZip } from './atualizar-portatil.js';
+import { PORTATIL, RAIZ, cor, dependenciasEmDia, existePrograma, lerEnv, rodarNpmInstall } from './comum.js';
 
 const WINDOWS = process.platform === 'win32';
 // o endereço do projeto no GitHub (o do package.json; versões antigas não tinham, daí a reserva)
@@ -71,104 +74,109 @@ try {
     if (!process.stdin.isTTY || !(await confirmar('Já desligou?'))) sair(1);
   }
 
-  // ---------- o git ----------
-  if (!existePrograma('git')) {
-    aviso('O Git não está instalado: é com ele que as atualizações chegam.');
-    if (WINDOWS && (await confirmar('Instalar o Git agora?'))) {
-      spawnSync('winget', ['install', '--id', 'Git.Git', '--exact', '--accept-source-agreements', '--accept-package-agreements'], { stdio: 'inherit' });
-      // o Windows só atualiza o PATH nas próximas janelas: nesta, usa o caminho de onde ele instala
-      process.env.PATH = `${process.env.ProgramFiles}\\Git\\cmd;${process.env.PATH}`;
-    }
-    if (!existePrograma('git')) {
-      falha('Sem o Git não dá pra atualizar. Instale em https://git-scm.com e rode de novo.');
-      sair(1);
-    }
-  }
-
-  // a pasta veio em ZIP: liga ela ao GitHub (os arquivos do projeto são trocados pelos de lá)
-  const veioDeZip = !existsSync(`${RAIZ}.git`);
-  if (veioDeZip) {
-    aviso('Esta pasta não está ligada ao GitHub (foi baixada em ZIP?).');
-    explicar('Vou ligar ela ao GitHub. Os arquivos do projeto ficam iguais aos de lá;');
-    explicar('o seu .env, dados, temas, logs e o Lavalink não são tocados.');
-    if (!(await confirmar('Continuar?'))) sair(1);
-    git(['init', '--quiet']);
-  }
-  // sem o "origin" (o endereço do GitHub), o git não sabe de onde puxar
-  if (!git(['remote', 'get-url', 'origin']).ok) git(['remote', 'add', 'origin', REPOSITORIO]);
-
-  console.log('');
-  explicar('Buscando as novidades no GitHub...');
-  if (!git(['fetch', 'origin', RAMO], { mostrar: true }).ok) {
-    falha('Não consegui baixar do GitHub.');
-    explicar('Confira a internet. Se a mensagem acima falar em "not found" ou "authentication", o');
-    explicar('repositório pode estar privado: aí a sua conta do GitHub precisa ter acesso a ele.');
-    explicar('  1. Peça pra quem mantém o projeto te adicionar (GitHub > Settings > Collaborators).');
-    explicar('  2. Aceite o convite que chega no seu e-mail.');
-    explicar('  3. Rode isto de novo: o Git abre uma janela pra você entrar com a sua conta do GitHub.');
-    sair(1);
-  }
-  const remoto = `origin/${RAMO}`;
-  const antes = git(['rev-parse', '--verify', '--quiet', 'HEAD']).saida || null; // null: pasta sem nenhum commit
-  const depois = git(['rev-parse', remoto]).saida;
-
-  // ---------- o que tem de local que se perderia ----------
-  const ramoAtual = git(['rev-parse', '--abbrev-ref', 'HEAD']).saida;
-  const arquivosMudados = antes ? git(['status', '--porcelain', '--untracked-files=no']).saida.split('\n').filter(Boolean) : [];
-  const temHistoricoComum = antes && git(['merge-base', 'HEAD', remoto]).ok;
-  const commitsLocais = temHistoricoComum ? Number(git(['rev-list', '--count', `${remoto}..HEAD`]).saida) : 0;
-
-  if (antes === depois && ramoAtual === RAMO && arquivosMudados.length === 0) {
-    ok('Já está na versão mais nova.');
+  if (PORTATIL) {
+    // ---------- versão portátil: o ZIP novo da página de Releases ----------
+    if (!(await atualizarPeloZip({ ok, aviso, falha, explicar }))) sair(1);
   } else {
-    if (arquivosMudados.length > 0 || commitsLocais > 0) {
-      aviso('Esta pasta tem mudanças que não estão no GitHub:');
-      if (arquivosMudados.length) explicar(`  ${arquivosMudados.length} ${arquivosMudados.length === 1 ? 'arquivo mudado' : 'arquivos mudados'} à mão`);
-      if (commitsLocais) explicar(`  ${commitsLocais} ${commitsLocais === 1 ? 'commit feito' : 'commits feitos'} aqui`);
-      explicar('Atualizar troca elas pela versão do GitHub (antes, guardo um backup no git, dá pra recuperar).');
-      if (!(await confirmar('Atualizar mesmo assim?', false))) {
-        explicar('Nada foi mudado.');
+    // ---------- o git ----------
+    if (!existePrograma('git')) {
+      aviso('O Git não está instalado: é com ele que as atualizações chegam.');
+      if (WINDOWS && (await confirmar('Instalar o Git agora?'))) {
+        spawnSync('winget', ['install', '--id', 'Git.Git', '--exact', '--accept-source-agreements', '--accept-package-agreements'], { stdio: 'inherit' });
+        // o Windows só atualiza o PATH nas próximas janelas: nesta, usa o caminho de onde ele instala
+        process.env.PATH = `${process.env.ProgramFiles}\\Git\\cmd;${process.env.PATH}`;
+      }
+      if (!existePrograma('git')) {
+        falha('Sem o Git não dá pra atualizar. Instale em https://git-scm.com e rode de novo.');
         sair(1);
       }
-      // o backup: os commits num ramo, e os arquivos mudados num "stash"
-      const carimbo = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-      if (commitsLocais) git(['branch', `backup-${carimbo}`]);
-      if (arquivosMudados.length) git(['stash', 'push', '--message', `backup antes de atualizar ${carimbo}`]);
-      ok(`Backup guardado (ramo backup-${carimbo} e/ou "git stash list")`);
-    } else if (antes && !temHistoricoComum) {
-      // ex.: "git init" numa pasta copiada: o git acha que é outro projeto
-      aviso('Esta pasta foi ligada ao git de um jeito diferente do GitHub (sem histórico em comum).');
-      explicar('Vou deixar os arquivos do projeto iguais aos do GitHub (o .env, dados, temas e Lavalink ficam).');
-      if (!(await confirmar('Continuar?'))) sair(1);
     }
 
-    // Deixa a pasta exatamente na versão do GitHub, no ramo main, sabendo de onde puxar.
-    // (-f: troca também os arquivos do projeto que estiverem soltos no caminho, como numa
-    // pasta que veio de ZIP. Os arquivos ignorados pelo git, como o .env, não são tocados.)
-    if (!git(['checkout', '--force', '-B', RAMO, remoto]).ok) {
-      falha('O git não conseguiu trocar os arquivos (algum está aberto em outro programa?). Feche tudo e tente de novo.');
+    // a pasta veio em ZIP: liga ela ao GitHub (os arquivos do projeto são trocados pelos de lá)
+    const veioDeZip = !existsSync(`${RAIZ}.git`);
+    if (veioDeZip) {
+      aviso('Esta pasta não está ligada ao GitHub (foi baixada em ZIP?).');
+      explicar('Vou ligar ela ao GitHub. Os arquivos do projeto ficam iguais aos de lá;');
+      explicar('o seu .env, dados, temas, logs e o Lavalink não são tocados.');
+      if (!(await confirmar('Continuar?'))) sair(1);
+      git(['init', '--quiet']);
+    }
+    // sem o "origin" (o endereço do GitHub), o git não sabe de onde puxar
+    if (!git(['remote', 'get-url', 'origin']).ok) git(['remote', 'add', 'origin', REPOSITORIO]);
+
+    console.log('');
+    explicar('Buscando as novidades no GitHub...');
+    if (!git(['fetch', 'origin', RAMO], { mostrar: true }).ok) {
+      falha('Não consegui baixar do GitHub.');
+      explicar('Confira a internet. Se a mensagem acima falar em "not found" ou "authentication", o');
+      explicar('repositório pode estar privado: aí a sua conta do GitHub precisa ter acesso a ele.');
+      explicar('  1. Peça pra quem mantém o projeto te adicionar (GitHub > Settings > Collaborators).');
+      explicar('  2. Aceite o convite que chega no seu e-mail.');
+      explicar('  3. Rode isto de novo: o Git abre uma janela pra você entrar com a sua conta do GitHub.');
       sair(1);
     }
-    git(['branch', `--set-upstream-to=${remoto}`, RAMO]);
+    const remoto = `origin/${RAMO}`;
+    const antes = git(['rev-parse', '--verify', '--quiet', 'HEAD']).saida || null; // null: pasta sem nenhum commit
+    const depois = git(['rev-parse', remoto]).saida;
 
-    // o que mudou (as mensagens dos commits)
-    if (antes && temHistoricoComum && antes !== depois) {
-      const novidades = git(['log', '--format=%s', `${antes}..${depois}`]).saida.split('\n').filter(Boolean);
-      if (novidades.length) {
-        ok(`Atualizado! ${novidades.length} ${novidades.length === 1 ? 'novidade' : 'novidades'}:`);
-        for (const linha of novidades.slice(0, 12)) explicar(`  • ${linha}`);
-        if (novidades.length > 12) explicar(`  ... e mais ${novidades.length - 12}`);
-      }
+    // ---------- o que tem de local que se perderia ----------
+    const ramoAtual = git(['rev-parse', '--abbrev-ref', 'HEAD']).saida;
+    const arquivosMudados = antes ? git(['status', '--porcelain', '--untracked-files=no']).saida.split('\n').filter(Boolean) : [];
+    const temHistoricoComum = antes && git(['merge-base', 'HEAD', remoto]).ok;
+    const commitsLocais = temHistoricoComum ? Number(git(['rev-list', '--count', `${remoto}..HEAD`]).saida) : 0;
+
+    if (antes === depois && ramoAtual === RAMO && arquivosMudados.length === 0) {
+      ok('Já está na versão mais nova.');
     } else {
-      ok('Atualizado pra versão mais nova do GitHub.');
-    }
-  }
+      if (arquivosMudados.length > 0 || commitsLocais > 0) {
+        aviso('Esta pasta tem mudanças que não estão no GitHub:');
+        if (arquivosMudados.length) explicar(`  ${arquivosMudados.length} ${arquivosMudados.length === 1 ? 'arquivo mudado' : 'arquivos mudados'} à mão`);
+        if (commitsLocais) explicar(`  ${commitsLocais} ${commitsLocais === 1 ? 'commit feito' : 'commits feitos'} aqui`);
+        explicar('Atualizar troca elas pela versão do GitHub (antes, guardo um backup no git, dá pra recuperar).');
+        if (!(await confirmar('Atualizar mesmo assim?', false))) {
+          explicar('Nada foi mudado.');
+          sair(1);
+        }
+        // o backup: os commits num ramo, e os arquivos mudados num "stash"
+        const carimbo = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        if (commitsLocais) git(['branch', `backup-${carimbo}`]);
+        if (arquivosMudados.length) git(['stash', 'push', '--message', `backup antes de atualizar ${carimbo}`]);
+        ok(`Backup guardado (ramo backup-${carimbo} e/ou "git stash list")`);
+      } else if (antes && !temHistoricoComum) {
+        // ex.: "git init" numa pasta copiada: o git acha que é outro projeto
+        aviso('Esta pasta foi ligada ao git de um jeito diferente do GitHub (sem histórico em comum).');
+        explicar('Vou deixar os arquivos do projeto iguais aos do GitHub (o .env, dados, temas e Lavalink ficam).');
+        if (!(await confirmar('Continuar?'))) sair(1);
+      }
 
-  // ---------- dependências ----------
-  if (!dependenciasEmDia()) {
-    explicar('Instalando as dependências novas (npm install, leva um minuto)...');
-    if (await rodarNpmInstall()) ok('Dependências em dia');
-    else aviso('O npm install falhou agora; o XIXICA tenta de novo ao ligar.');
+      // Deixa a pasta exatamente na versão do GitHub, no ramo main, sabendo de onde puxar.
+      // (-f: troca também os arquivos do projeto que estiverem soltos no caminho, como numa
+      // pasta que veio de ZIP. Os arquivos ignorados pelo git, como o .env, não são tocados.)
+      if (!git(['checkout', '--force', '-B', RAMO, remoto]).ok) {
+        falha('O git não conseguiu trocar os arquivos (algum está aberto em outro programa?). Feche tudo e tente de novo.');
+        sair(1);
+      }
+      git(['branch', `--set-upstream-to=${remoto}`, RAMO]);
+
+      // o que mudou (as mensagens dos commits)
+      if (antes && temHistoricoComum && antes !== depois) {
+        const novidades = git(['log', '--format=%s', `${antes}..${depois}`]).saida.split('\n').filter(Boolean);
+        if (novidades.length) {
+          ok(`Atualizado! ${novidades.length} ${novidades.length === 1 ? 'novidade' : 'novidades'}:`);
+          for (const linha of novidades.slice(0, 12)) explicar(`  • ${linha}`);
+          if (novidades.length > 12) explicar(`  ... e mais ${novidades.length - 12}`);
+        }
+      } else {
+        ok('Atualizado pra versão mais nova do GitHub.');
+      }
+    }
+
+    // ---------- dependências ----------
+    if (!dependenciasEmDia()) {
+      explicar('Instalando as dependências novas (npm install, leva um minuto)...');
+      if (await rodarNpmInstall()) ok('Dependências em dia');
+      else aviso('O npm install falhou agora; o XIXICA tenta de novo ao ligar.');
+    }
   }
 
   console.log(`\n${cor.verde(cor.negrito('Pronto!'))}`);

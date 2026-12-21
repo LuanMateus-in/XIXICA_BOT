@@ -11,7 +11,7 @@ import { createInterface } from 'node:readline/promises';
 import {
   ARQUIVO_JAR, ARQUIVO_YML, JAVA_MINIMO, NODE_MINIMO, RAIZ, VERSAO_LAVALINK, baixarLavalink, cor, criarYml,
   dependenciasEmDia, discord, enderecoDeRetorno, existePrograma, gerarSenha, gravarEnv, gravarSenhaNoYml, lerEnv,
-  linkDeConvite, ngrokTemConta, rodarNpmInstall, secretValido, senhaDoYml, versaoDoJava, versaoDoNode,
+  PORTATIL, linkDeConvite, ngrokTemConta, rodarNpmInstall, secretValido, senhaDoYml, versaoDoJava, versaoDoNode, versaoPortatil,
 } from './comum.js';
 
 const WINDOWS = process.platform === 'win32';
@@ -121,13 +121,27 @@ function copiar(texto) {
   return spawnSync('clip', { input: texto }).status === 0;
 }
 
-// instala um programa pelo winget (o instalador de programas do Windows), mostrando o progresso
-function instalarComWinget(id) {
+// Instala um programa pelo winget (o instalador de programas do Windows), mostrando o progresso.
+// origem: 'msstore' pra um programa da Microsoft Store (o ngrok), ou nada (o catálogo normal).
+function instalarComWinget(id, origem) {
   if (!WINDOWS || !existePrograma('winget', ['--version'])) return false;
-  const resultado = spawnSync('winget', ['install', '--id', id, '--exact', '--accept-source-agreements', '--accept-package-agreements'], {
-    stdio: 'inherit',
-  });
+  const args = ['install', '--id', id, '--exact', '--accept-source-agreements', '--accept-package-agreements'];
+  if (origem) args.push('--source', origem);
+  const resultado = spawnSync('winget', args, { stdio: 'inherit' });
   return resultado.status === 0;
+}
+
+// O Windows marca cada arquivo baixado da internet, e é por essa marca que ele mostra o aviso
+// "O Windows protegeu o computador" toda vez que alguém abre um .bat daqui. A pessoa já
+// confirmou que confia no XIXICA (abriu o instalador): tira a marca dos arquivos desta pasta,
+// e o XIXICA.bat e o atalho abrem direto. Se falhar, nada quebra: só o aviso continua.
+function tirarAvisoDoWindows() {
+  if (!WINDOWS) return;
+  const pasta = RAIZ.replace(/'/g, "''"); // aspas simples dobradas: o caminho entre '' no PowerShell
+  spawnSync('powershell', ['-NoProfile', '-Command', `Get-ChildItem -LiteralPath '${pasta}' -Recurse -File | Unblock-File`], {
+    stdio: 'ignore',
+    timeout: 60000,
+  });
 }
 
 // ---------- começo ----------
@@ -135,43 +149,52 @@ function instalarComWinget(id) {
 console.log(cor.negrito('\n🐝 Instalação do XIXICA'));
 console.log(cor.apagado('   Vou fazer sozinho o que der e perguntar só o que precisa (uns 3 valores do Discord).'));
 console.log(cor.apagado('   Pode rodar de novo quando quiser: o que já estiver certo fica (Enter mantém).'));
+tirarAvisoDoWindows();
 const env = lerEnv();
 
 // ---------- 1. programas ----------
 titulo('Programas');
-if (versaoDoNode() < NODE_MINIMO) {
-  falha(`O Node.js ${process.versions.node} é antigo demais (precisa do ${NODE_MINIMO} ou mais novo).`);
-  if (await confirmar('Atualizar o Node.js agora?')) instalarComWinget('OpenJS.NodeJS.LTS');
-  explicar('Feche esta janela e abra o "Instalar XIXICA.bat" de novo.');
-  process.exit(1);
-}
-ok(`Node.js ${process.versions.node}`);
-
-const java = versaoDoJava();
-if (java !== null && java >= JAVA_MINIMO) {
-  ok(`Java ${java}`);
+if (PORTATIL) {
+  // a versão portátil traz o Node e o Java dentro da pasta (runtime/) e atualiza sem o Git
+  ok(`Node.js ${process.versions.node} e Java ${versaoDoJava() ?? '?'}: já vêm nesta pasta (versão portátil ${versaoPortatil()})`);
 } else {
-  aviso(java === null ? 'O Java não está instalado (o Lavalink, que toca o áudio, precisa dele).' : `O Java ${java} é antigo demais.`);
-  if (await confirmar('Instalar o Java 21 agora?')) {
-    if (instalarComWinget('EclipseAdoptium.Temurin.21.JRE')) ok('Java instalado');
-    else falha('Não consegui instalar. Baixe o "JRE 21" em https://adoptium.net e rode este instalador de novo.');
+  if (versaoDoNode() < NODE_MINIMO) {
+    falha(`O Node.js ${process.versions.node} é antigo demais (precisa do ${NODE_MINIMO} ou mais novo).`);
+    if (await confirmar('Atualizar o Node.js agora?')) instalarComWinget('OpenJS.NodeJS.LTS');
+    explicar('Feche esta janela e abra o "Instalar XIXICA.bat" de novo.');
+    process.exit(1);
   }
-}
+  ok(`Node.js ${process.versions.node}`);
 
-if (existePrograma('git')) {
-  ok('Git');
-} else {
-  aviso('O Git não está instalado (é com ele que o "Atualizar XIXICA" baixa as novidades).');
-  if (await confirmar('Instalar o Git agora?')) {
-    if (instalarComWinget('Git.Git')) ok('Git instalado');
-    else falha('Não consegui instalar. Baixe em https://git-scm.com e rode este instalador de novo.');
+  const java = versaoDoJava();
+  if (java !== null && java >= JAVA_MINIMO) {
+    ok(`Java ${java}`);
+  } else {
+    aviso(java === null ? 'O Java não está instalado (o Lavalink, que toca o áudio, precisa dele).' : `O Java ${java} é antigo demais.`);
+    if (await confirmar('Instalar o Java 21 agora?')) {
+      if (instalarComWinget('EclipseAdoptium.Temurin.21.JRE')) ok('Java instalado');
+      else falha('Não consegui instalar. Baixe o "JRE 21" em https://adoptium.net e rode este instalador de novo.');
+    }
+  }
+
+  if (existePrograma('git')) {
+    ok('Git');
+  } else {
+    aviso('O Git não está instalado (é com ele que o "Atualizar XIXICA" baixa as novidades).');
+    if (await confirmar('Instalar o Git agora?')) {
+      if (instalarComWinget('Git.Git')) ok('Git instalado');
+      else falha('Não consegui instalar. Baixe em https://git-scm.com e rode este instalador de novo.');
+    }
   }
 }
 
 // ---------- 2. dependências e Lavalink ----------
 titulo('Dependências e Lavalink');
 if (dependenciasEmDia()) {
-  ok('Dependências do bot e do painel');
+  ok(PORTATIL ? 'Dependências e painel: já vêm prontos' : 'Dependências do bot e do painel');
+} else if (PORTATIL) {
+  falha('Faltam arquivos nesta pasta. Baixe o ZIP de novo na página de Releases e descompacte por cima (o .env e os dados ficam).');
+  process.exit(1);
 } else {
   explicar('Instalando as dependências (npm install, leva um minuto)...');
   if (await rodarNpmInstall()) ok('Dependências instaladas');
@@ -181,7 +204,7 @@ if (dependenciasEmDia()) {
 if (existsSync(ARQUIVO_JAR)) {
   ok('Lavalink.jar');
 } else {
-  process.stdout.write(`   Baixando o Lavalink ${VERSAO_LAVALINK} (uns 80 MB)... `);
+  process.stdout.write(`   Baixando o Lavalink ${VERSAO_LAVALINK} (uns 100 MB)... `);
   try {
     await baixarLavalink((porcentagem) => porcentagem > 0 && process.stdout.write(`${porcentagem}% `));
     console.log('');
@@ -254,13 +277,24 @@ let painelUrl = atual;
 if (atual && !(await confirmar(`O painel abre em ${atual}. Mudar?`, false))) {
   ok(`Painel em ${atual}`);
 } else {
-  explicar('Pros amigos abrirem o painel de fora da sua casa, o XIXICA usa o ngrok (grátis).');
-  if (!(await confirmar('Os amigos vão usar o painel?'))) {
+  // O padrão é "não": é a parte mais trabalhosa da instalação, e o bot funciona sem ela.
+  explicar('O painel (a página da fila) já funciona neste PC. Pros amigos abrirem de OUTRAS casas,');
+  explicar('precisa de uma conta grátis no ngrok, e dá um pouco mais de trabalho.');
+  explicar('Na dúvida, responda "n": o bot funciona do mesmo jeito, e dá pra ligar isso depois,');
+  explicar('rodando este instalador de novo.');
+  if (!(await confirmar('Ligar o painel pros amigos agora?', false))) {
     painelUrl = 'http://localhost:3000';
   } else {
-    // o programa
-    while (!existePrograma('ngrok', ['version'])) {
+    // o programa: instala sozinho, pela Microsoft Store (a versão do winget comum é antiga demais,
+    // e o "ngrok update" costuma ser barrado pelo antivírus)
+    if (!existePrograma('ngrok', ['version']) && WINDOWS) {
       aviso('O ngrok não está instalado.');
+      if (await confirmar('Instalar o ngrok agora (pela Microsoft Store)?')) {
+        if (instalarComWinget('9MVS1J51GMK6', 'msstore')) ok('ngrok instalado');
+      }
+    }
+    while (!existePrograma('ngrok', ['version'])) {
+      aviso('O ngrok ainda não está instalado.');
       explicar('Instale pela Microsoft Store (o botão está na página que vou abrir). Depois volte aqui.');
       abrir('https://ngrok.com/download');
       if (!(await confirmar('Já instalou? (n = pular o ngrok por enquanto)'))) break;

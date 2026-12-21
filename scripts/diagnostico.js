@@ -8,9 +8,9 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  ARQUIVO_ENV, ARQUIVO_JAR, ARQUIVO_YML, JAVA_MINIMO, NODE_MINIMO, RAIZ, cor, dependenciasFaltando, discord,
+  ARQUIVO_ENV, ARQUIVO_JAR, ARQUIVO_YML, JAVA_MINIMO, NODE_MINIMO, PORTATIL, RAIZ, cor, dependenciasFaltando, discord,
   enderecoDeRetorno, existePrograma, lerEnv, linkDeConvite, ngrokTemConta, secretValido, senhaDoYml, temRefreshToken,
-  versaoDoJava, versaoDoNode,
+  ultimaRelease, versaoDoJava, versaoDoNode, versaoMaisNova, versaoPortatil,
 } from './comum.js';
 
 let erros = 0;
@@ -58,13 +58,17 @@ if (java === null) erro('Java não instalado (o Lavalink precisa dele pra tocar 
 else if (java < JAVA_MINIMO) erro(`Java ${java} é antigo demais (precisa do ${JAVA_MINIMO} ou mais novo)`, 'Rode o "Instalar XIXICA.bat": ele instala um novo.');
 else ok(`Java ${java}`);
 
-const temGit = existePrograma('git');
-if (temGit) ok('Git (pra atualizar o projeto)');
+// a versão portátil atualiza baixando o ZIP novo: o Git não faz falta
+const temGit = !PORTATIL && existePrograma('git');
+if (PORTATIL) ok(`Versão portátil ${versaoPortatil()}: o Node e o Java vêm na pasta`);
+else if (temGit) ok('Git (pra atualizar o projeto)');
 else aviso('Git não instalado: o "Atualizar XIXICA" não vai funcionar', 'O "Instalar XIXICA.bat" instala.');
 
 // ---------- projeto ----------
 secao('Projeto');
-for (const [nome, pasta] of [['do bot', RAIZ], ['do painel', `${RAIZ}painel`]]) {
+// (a versão portátil traz o painel pronto, sem as dependências dele)
+const pastasComDependencias = PORTATIL ? [['do bot', RAIZ]] : [['do bot', RAIZ], ['do painel', `${RAIZ}painel`]];
+for (const [nome, pasta] of pastasComDependencias) {
   const faltam = dependenciasFaltando(pasta);
   if (faltam.length === 0) ok(`Dependências ${nome}`);
   else if (faltam[0] === '(desatualizadas)') aviso(`Dependências ${nome} desatualizadas`, 'O XIXICA instala sozinho ao ligar (ou rode npm install).');
@@ -73,7 +77,7 @@ for (const [nome, pasta] of [['do bot', RAIZ], ['do painel', `${RAIZ}painel`]]) 
 
 // O painel compila? (o build de verdade, numa pasta temporária: não mexe no painel que está no ar)
 // É o que deixava o painel em branco quando o build falhava sem ninguém ver.
-if (dependenciasFaltando(`${RAIZ}painel`).length === 0) {
+if (!PORTATIL && dependenciasFaltando(`${RAIZ}painel`).length === 0) {
   const pastaTeste = mkdtempSync(join(tmpdir(), 'xixica-build-'));
   const build = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', pastaTeste, '--emptyOutDir', '--logLevel', 'error'], {
     cwd: `${RAIZ}painel`,
@@ -87,7 +91,8 @@ if (dependenciasFaltando(`${RAIZ}painel`).length === 0) {
   }
 }
 const indice = `${RAIZ}painel/dist/index.html`;
-if (existsSync(indice)) ok(`Painel gerado em ${new Date(statSync(indice).mtimeMs).toLocaleString('pt-BR')}`);
+if (existsSync(indice)) ok(PORTATIL ? 'Painel pronto (vem no ZIP)' : `Painel gerado em ${new Date(statSync(indice).mtimeMs).toLocaleString('pt-BR')}`);
+else if (PORTATIL) erro('Falta o painel nesta pasta', 'Baixe o ZIP de novo na página de Releases e descompacte por cima.');
 else aviso('O painel ainda não foi gerado', 'O XIXICA gera ao ligar.');
 
 // ---------- .env ----------
@@ -226,7 +231,14 @@ if (await portaEmUso(portaPainel)) {
 
 // ---------- atualização ----------
 secao('Atualização');
-if (!temGit) {
+if (PORTATIL) {
+  // compara com a Release mais nova do GitHub
+  const release = await ultimaRelease();
+  if (!release) aviso('Não consegui consultar o GitHub', 'Confira a internet.');
+  else if (versaoMaisNova(release.versao, versaoPortatil())) {
+    aviso(`Tem versão nova: ${release.versao} (esta pasta está na ${versaoPortatil()})`, 'Dois cliques no "Atualizar XIXICA.bat".');
+  } else ok(`Projeto atualizado (versão ${versaoPortatil()})`);
+} else if (!temGit) {
   console.log(cor.apagado('  (sem Git, não dá pra conferir)'));
 } else if (!existsSync(`${RAIZ}.git`)) {
   aviso('Esta pasta não veio do git (foi baixada em ZIP?)', 'O "Atualizar XIXICA.bat" conserta isso na primeira vez.');
