@@ -6,7 +6,7 @@
 
 Bot de música para Discord com um **painel web** onde todo mundo da call controla a fila, ao vivo, pelo navegador ou pelo celular.
 
-**[⬇ Baixar o XIXICA pra Windows](https://github.com/LuanMateus-in/XIXICA_BOT/releases/latest/download/XIXICA-portatil.zip)** (versão portátil, uns 95 MB) · [como instalar](#instalação)
+**[⬇ Baixar o XIXICA pra Windows](https://github.com/LuanMateus-in/XIXICA_BOT/releases/latest/download/XIXICA-portatil.zip)** (versão portátil, uns 90 MB) · [guia de instalação com imagens](docs/GUIA.md)
 
 ![O painel: a música tocando no toca-discos, a fila revezando entre quem pediu e uma votação pra pular em andamento](docs/imagens/painel-claro.webp)
 
@@ -81,11 +81,13 @@ O resto é resolvido sozinho: a versão portátil já traz o Node.js e o Java de
 
 ## Instalação
 
+**Nunca fez isso? Siga o [guia com imagens](docs/GUIA.md)**: ele mostra cada tela, na ordem em que o instalador pede.
+
 ### 1. Baixar o projeto
 
 **O jeito mais fácil: a versão portátil.**
 
-1. **[Clique aqui pra baixar o XIXICA-portatil.zip](https://github.com/LuanMateus-in/XIXICA_BOT/releases/latest/download/XIXICA-portatil.zip)** (uns 95 MB).
+1. **[Clique aqui pra baixar o XIXICA-portatil.zip](https://github.com/LuanMateus-in/XIXICA_BOT/releases/latest/download/XIXICA-portatil.zip)** (uns 90 MB).
    Se for pela página de [Releases](https://github.com/LuanMateus-in/XIXICA_BOT/releases/latest), baixe o **XIXICA-portatil.zip**, não o "Source code" (esse é só o código, sem o que o XIXICA precisa pra funcionar).
 2. Clique com o **botão direito** no arquivo baixado e escolha **Extrair tudo...** e depois **Extrair**. Escolha uma pasta fácil de achar, como Documentos.
    Não abra os arquivos direto de dentro do ZIP: eles só funcionam depois de extraídos (se abrir, o próprio XIXICA avisa).
@@ -163,6 +165,21 @@ Dois cliques no `Atualizar XIXICA.bat` (ou **Atualizar o XIXICA** no ícone).
 - não toca no seu `.env`, `dados/`, `temas/`, `logs/` nem no Lavalink.
 
 Se você mexeu à mão em algum arquivo do projeto, ele avisa antes e, se você confirmar, guarda um backup no git.
+
+### Desinstalar
+
+Dois cliques no `Desinstalar XIXICA.bat`. Antes de apagar qualquer coisa, ele mostra o que vai e o que não vai ser apagado, e pergunta.
+
+**Apaga:** a pasta do XIXICA inteira (o bot, o Lavalink, o login do YouTube, o histórico e os logs) e os atalhos da Área de Trabalho e do Menu Iniciar. Se o XIXICA estiver ligado, ele desliga antes (o bot avisa no chat e sai das calls).
+
+**Oferece:** guardar uma cópia das configurações em Documentos (pra instalar de novo sem refazer o bot) e desinstalar o ngrok, se você não usa ele pra mais nada.
+
+**Não apaga** (e explica no fim como tirar, se quiser):
+- **o bot no Discord**: o app continua no Developer Portal e nos servidores, só que offline. Pra apagar de vez: no Developer Portal, **Excluir aplicativo** (*Delete App*);
+- **a permissão do YouTube na conta Google secundária**: o código de acesso é apagado junto com a pasta, mas a permissão continua na conta até você remover em [myaccount.google.com/connections](https://myaccount.google.com/connections);
+- **o ngrok**, se você não pediu pra desinstalar, com a sua conta e o domínio grátis no site dele;
+- **na versão com Git: o Node.js, o Java e o Git**, porque outros programas do PC podem usar;
+- **o `XIXICA-portatil.zip`** que você baixou, se ainda estiver nos Downloads.
 
 ### Ao ligar, o XIXICA se conserta sozinho
 
@@ -361,6 +378,7 @@ src/
 painel/               o painel web (React + Vite)
 Instalar XIXICA.bat   o instalador (scripts/instalar.js)
 Atualizar XIXICA.bat  o atualizador (scripts/atualizar.js)
+Desinstalar XIXICA.bat  o desinstalador (scripts/desinstalar.js)
 XIXICA.bat            liga com janela (scripts/iniciar.js)
 scripts/
   instalar.js         o assistente de instalação (npm run instalar)
@@ -368,6 +386,7 @@ scripts/
   atualizar-portatil.js  o mesmo, na versão portátil: baixa o ZIP novo da página de Releases
   empacotar.js        monta o ZIP da versão portátil (npm run empacotar)
   diagnostico.js      confere a instalação inteira (npm run diagnostico)
+  desinstalar.js      apaga a pasta e os atalhos, e explica o que fica fora dela
   comum.js            o que os scripts acima e o iniciar.js usam em comum
   iniciar.js          conserta o que der, e liga Lavalink, bot e túnel numa janela só
   bandeja.ps1         o ícone perto do relógio (Windows): liga o iniciar.js sem janela

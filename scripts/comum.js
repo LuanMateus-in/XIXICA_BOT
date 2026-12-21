@@ -207,13 +207,20 @@ export function existePrograma(nome, args = ['--version']) {
   return !resultado.error && resultado.status === 0;
 }
 
-// O ngrok já está conectado a uma conta (tem authtoken na configuração dele)?
-// "ngrok config check" diz onde está o arquivo: "Valid configuration file at C:\...\ngrok.yml"
-// (o caminho pode ter espaços). Só confere se o authtoken existe: não lê nem mostra o valor.
-export function ngrokTemConta() {
+// Onde fica a configuração do ngrok (é onde o authtoken fica guardado). null: sem ngrok ou sem arquivo.
+// "ngrok config check" diz onde está: "Valid configuration file at C:\...\ngrok.yml"
+// (o caminho pode ter espaços).
+export function arquivoDoNgrok() {
   const conferencia = spawnSync('ngrok config check', { encoding: 'utf8', shell: true });
   const arquivo = `${conferencia.stdout}${conferencia.stderr}`.match(/ at (.+\.ya?ml)\s*$/m)?.[1];
-  return Boolean(arquivo && existsSync(arquivo) && /^\s*authtoken:\s*\S+/m.test(readFileSync(arquivo, 'utf8')));
+  return arquivo && existsSync(arquivo) ? arquivo : null;
+}
+
+// O ngrok já está conectado a uma conta (tem authtoken na configuração dele)?
+// Só confere se o authtoken existe: não lê nem mostra o valor.
+export function ngrokTemConta() {
+  const arquivo = arquivoDoNgrok();
+  return Boolean(arquivo && /^\s*authtoken:\s*\S+/m.test(readFileSync(arquivo, 'utf8')));
 }
 
 // ---------- dependências (npm install) ----------

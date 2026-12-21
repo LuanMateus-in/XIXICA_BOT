@@ -8,6 +8,6 @@
 4. Se aparecer **"O Windows protegeu o computador"**: clique em **Mais informações** e depois em **Executar assim mesmo**.
    Isso aparece com qualquer programa baixado da internet que não seja de uma empresa grande.
 
-O instalador explica o resto, passo a passo. Nada é instalado no Windows: tudo fica dentro da pasta.
+O instalador explica o resto, passo a passo. Se quiser ver cada tela antes, tem o [guia com imagens](https://github.com/LuanMateus-in/XIXICA_BOT/blob/main/docs/GUIA.md). Nada é instalado no Windows: tudo fica dentro da pasta.
 
 **Já tem o XIXICA?** Use o **Atualizar XIXICA.bat** (ou "Atualizar o XIXICA", no ícone perto do relógio). Ele baixa esta versão sozinho e mantém as suas configurações.
