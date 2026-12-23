@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
   ARQUIVO_ENV, ARQUIVO_JAR, ARQUIVO_YML, ITENS_DA_COPIA, JAVA_MINIMO, NODE_MINIMO, RAIZ, VERSAO_LAVALINK, baixarLavalink,
-  copiasGuardadas, cor, criarYml, dependenciasEmDia, discord, enderecoDeRetorno, existePrograma, gerarSenha, gravarEnv, gravarSenhaNoYml, lerEnv,
+  copiasGuardadas, cor, criarYml, dependenciasEmDia, temRefreshToken, discord, enderecoDeRetorno, existePrograma, gerarSenha, gravarEnv, gravarSenhaNoYml, lerEnv,
   PORTATIL, linkDeConvite, ngrokTemConta, rodarNpmInstall, secretValido, senhaDoYml, versaoDoJava, versaoDoNode, versaoPortatil,
 } from './comum.js';
 
@@ -414,12 +414,32 @@ if (copiaUsada) {
     ok('Cópia apagada');
   }
 }
-explicar('Na primeira vez, ligue com esta janela: o YouTube pede um login (use uma conta Google');
-explicar('secundária), e o link e o código aparecem aqui. Depois disso, o login fica salvo sozinho.');
-if (await confirmar('Ligar o XIXICA agora?')) {
-  console.log('');
-  // vira a janela do XIXICA (o mesmo que o XIXICA.bat)
-  spawnSync(process.execPath, ['scripts/iniciar.js'], { cwd: RAIZ, stdio: 'inherit' });
+if (WINDOWS) {
+  // liga pelo ícone perto do relógio, como em todas as outras vezes: o login do YouTube também
+  // é feito por ele (o navegador abre sozinho, e o código vem copiado e numa notificação)
+  explicar('O XIXICA liga sem janela: o ícone dele aparece perto do relógio (se não aparecer, olhe na setinha ^).');
+  if (!temRefreshToken()) {
+    explicar('Na primeira vez, o YouTube pede um login: o navegador abre sozinho na página do Google, com o');
+    explicar('código já copiado. É só colar (Ctrl+V) e entrar com a conta Google SECUNDÁRIA.');
+    explicar('Se perder a página: clique no ícone do XIXICA > "Fazer o login do YouTube".');
+  }
+  if (await confirmar('Ligar o XIXICA agora?')) {
+    if (INTERATIVO) {
+      spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', `${RAIZ}scripts/bandeja.ps1`], {
+        cwd: RAIZ, detached: true, stdio: 'ignore',
+      }).unref();
+    }
+    ok('Ligando: o ícone aparece perto do relógio em alguns segundos. Pode fechar esta janela.');
+  } else {
+    explicar('Pra ligar depois: o atalho "XIXICA" (ou dois cliques no XIXICA.bat, que liga numa janela).');
+  }
 } else {
-  explicar('Pra ligar depois: o atalho "XIXICA" (ou dois cliques no XIXICA.bat).');
+  explicar('Na primeira vez, o YouTube pede um login (use uma conta Google secundária): o link e o');
+  explicar('código aparecem na janela. Depois disso, o login fica salvo sozinho.');
+  if (await confirmar('Ligar o XIXICA agora?')) {
+    console.log('');
+    spawnSync(process.execPath, ['scripts/iniciar.js'], { cwd: RAIZ, stdio: 'inherit' });
+  } else {
+    explicar('Pra ligar depois: npm run iniciar.');
+  }
 }

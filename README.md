@@ -125,15 +125,16 @@ No fim, ele mostra o endereço de volta do login (já copiado: é só colar com 
 
 Pode rodar o instalador de novo quando quiser (trocar de bot, ligar o ngrok depois...): o que já estiver certo fica, é só apertar Enter.
 
-### 3. Ligar pela primeira vez (com janela)
+### 3. Ligar pela primeira vez
 
-O instalador oferece ligar no fim (ou: dois cliques no `XIXICA.bat`). Na primeira vez, o YouTube pede um login, e aparece na janela algo como:
+O instalador oferece ligar no fim (ou: o atalho **XIXICA**). Ele liga sem janela, pelo ícone perto do relógio.
 
-```
-OAUTH INTEGRATION: To give youtube-source access to your account, go to https://www.google.com/device and enter code XXX-XXX-XXXX
-```
+Na primeira vez, o YouTube pede um login, e o XIXICA faz quase tudo sozinho:
+1. o navegador abre na página do Google, com o código **já copiado**;
+2. você cola (Ctrl+V) e entra com a **conta Google secundária**;
+3. aparece a notificação "Login do YouTube feito": das próximas vezes ele não pede mais.
 
-O XIXICA destaca isso em amarelo, abre a página no navegador e já deixa o código copiado: é só colar (Ctrl+V) e entrar com a **conta Google secundária**. Pelo ícone perto do relógio, o código aparece numa notificação. O XIXICA salva o login sozinho ("Login do YouTube feito e salvo"): das próximas vezes ele não pede mais.
+Perdeu a página ou fechou o navegador? Clique no ícone do XIXICA > **Fazer o login do YouTube** (ou na notificação): ele abre a página de novo e copia o código de novo. Ligando pelo `XIXICA.bat` (com janela), o código também aparece destacado em amarelo na janela.
 
 Pronto: entre numa call e use `/tocar`. O bot entra, toca e manda no chat o link do painel. Quando ele sai da call, apaga essa mensagem: o link só fica no chat enquanto funciona (fora da call ele levaria a uma página de erro).
 
@@ -147,6 +148,8 @@ Abra pelo atalho **XIXICA**: ele liga sem janela nenhuma, e o ícone aparece per
 Clicando no ícone:
 - **Abrir painel**, **Ligar**, **Desligar** e **Ver logs**;
 - **Conferir instalação**: confere tudo e diz, em português, o que está errado e como consertar (o mesmo que `npm run diagnostico`);
+- **Gerar pacote pra suporte**: cria um ZIP na Área de Trabalho com o Conferir instalação e os logs, **sem** o token, as senhas, o login do YouTube, o domínio do ngrok e o seu nome de usuário do Windows. É só mandar pra quem vai te ajudar (o mesmo que `npm run suporte`);
+- **Fazer o login do YouTube**: só aparece enquanto falta o login (veja acima);
 - **Atualizar o XIXICA**: baixa a versão mais nova (o mesmo que o `Atualizar XIXICA.bat`);
 - **Fechar**.
 
@@ -323,6 +326,8 @@ A tag tem que ser igual à versão do `package.json`. Pra montar o ZIP aqui mesm
 
 **Primeiro passo pra qualquer problema:** no ícone perto do relógio, **Conferir instalação** (ou `npm run diagnostico`). Ele confere o Node, o Java, as dependências, se o painel compila, o token, o Client Secret, se o bot está no servidor, o `GUILD_ID`, a senha e o login do Lavalink, o ngrok e se o painel abre de fora, e diz como consertar cada coisa.
 
+**Não resolveu?** No ícone, **Gerar pacote pra suporte**: ele cria um ZIP na Área de Trabalho, sem nenhum segredo, com tudo o que alguém precisa pra descobrir o problema à distância. Mande pra quem vai te ajudar.
+
 **O painel abre só com a cor de fundo, sem nada.**
 O painel agora explica o que aconteceu: espere uns segundos e ele mostra a mensagem de erro (mande um print pra quem hospeda). Quem hospeda: rode o **Conferir instalação**, que testa se o painel compila. Do lado de quem abre, um **Ctrl+F5** resolve quando o navegador guardou uma versão velha.
 
@@ -387,6 +392,7 @@ scripts/
   empacotar.js        monta o ZIP da versão portátil (npm run empacotar)
   diagnostico.js      confere a instalação inteira (npm run diagnostico)
   desinstalar.js      apaga a pasta e os atalhos, e explica o que fica fora dela
+  suporte.js          o pacote pra suporte: o diagnóstico e os logs num ZIP, sem os segredos (npm run suporte)
   comum.js            o que os scripts acima e o iniciar.js usam em comum
   iniciar.js          conserta o que der, e liga Lavalink, bot e túnel numa janela só
   bandeja.ps1         o ícone perto do relógio (Windows): liga o iniciar.js sem janela

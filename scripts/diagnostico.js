@@ -262,4 +262,8 @@ console.log('');
 if (erros === 0 && avisos <= 1) console.log(cor.verde(cor.negrito('Tudo certo!')));
 else if (erros === 0) console.log(cor.amarelo(`Nenhum erro, ${avisos} ${avisos === 1 ? 'aviso' : 'avisos'} (veja acima).`));
 else console.log(cor.vermelho(cor.negrito(`${erros} ${erros === 1 ? 'problema' : 'problemas'} pra resolver (veja as setas → acima).`)));
+if (erros) {
+  console.log(cor.apagado('Não conseguiu resolver? No ícone do XIXICA, "Gerar pacote pra suporte" (ou npm run suporte): cria um'));
+  console.log(cor.apagado('ZIP na Área de Trabalho, sem o token nem as senhas, pra você mandar pra quem vai te ajudar.'));
+}
 process.exitCode = erros ? 1 : 0;

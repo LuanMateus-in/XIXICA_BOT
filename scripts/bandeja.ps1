@@ -1,6 +1,7 @@
 ﻿# Ícone do XIXICA na bandeja do Windows (perto do relógio).
 # Liga o XIXICA sem janela e controla tudo pelo menu do ícone (clique nele):
-# Abrir painel, Ligar, Desligar, Ver logs e Fechar.
+# Abrir painel, Ligar, Desligar, Ver logs, Conferir instalação, Gerar pacote pra suporte,
+# Atualizar e Fechar. Enquanto falta o login do YouTube, aparece também "Fazer o login do YouTube".
 #   - ícone colorido com um favinho verde no canto: ligado;
 #   (o ícone é a foto do bot no Discord, gerada pelo npm run atalho; sem ela, scripts/xixica.ico)
 #   - favinho amarelo: ligando ou desligando;
@@ -49,7 +50,7 @@ public class XixicaBandeja : ApplicationContext
     readonly string node;
     readonly NotifyIcon icone;
     readonly Icon iconeDesligado, iconeLigando, iconeLigado;
-    readonly ToolStripMenuItem itemEstado, itemPainel, itemLigar, itemDesligar, itemFechar;
+    readonly ToolStripMenuItem itemEstado, itemYoutube, itemPainel, itemLigar, itemDesligar, itemFechar;
     readonly Timer relogio;
     // as linhas do iniciar.js chegam em outra thread; a fila leva elas pra thread do ícone
     readonly ConcurrentQueue<string> linhas = new ConcurrentQueue<string>();
@@ -59,7 +60,11 @@ public class XixicaBandeja : ApplicationContext
     Process processo;          // o node scripts/iniciar.js --bandeja
     Estado estado = Estado.Desligado;
     string painelUrl;
-    bool desligarPedido, fecharDepois, cliqueAbreLog;
+    // o login do YouTube que falta fazer (o iniciar.js manda a página e o código): null = nenhum
+    string codigoYoutube, enderecoYoutube;
+    bool desligarPedido, fecharDepois;
+    // o que acontece ao clicar na notificação aberta (null: nada)
+    Action aoClicar;
     DateTime ultimoBalao = DateTime.MinValue;
     DateTime prazoParaForcar = DateTime.MaxValue;
 
@@ -80,7 +85,9 @@ public class XixicaBandeja : ApplicationContext
 
         itemEstado = new ToolStripMenuItem("XIXICA");
         itemEstado.Enabled = false;
-        itemPainel = new ToolStripMenuItem("Abrir painel", null, delegate { Abrir(painelUrl ?? "http://localhost:3000"); });
+        itemYoutube = new ToolStripMenuItem("Fazer o login do YouTube", null, delegate { FazerLoginDoYoutube(); });
+        itemYoutube.Font = new Font(itemYoutube.Font, FontStyle.Bold);
+        itemPainel =new ToolStripMenuItem("Abrir painel", null, delegate { Abrir(painelUrl ?? "http://localhost:3000"); });
         itemPainel.Font = new Font(itemPainel.Font, FontStyle.Bold);
         itemLigar = new ToolStripMenuItem("Ligar", null, delegate { Ligar(); });
         itemDesligar = new ToolStripMenuItem("Desligar", null, delegate { Desligar(false); });
@@ -95,6 +102,10 @@ public class XixicaBandeja : ApplicationContext
         ToolStripMenuItem itemConferir = new ToolStripMenuItem("Conferir instalação", null, delegate {
             Janela("/c title Conferir o XIXICA & \"" + node + "\" scripts\\diagnostico.js & pause");
         });
+        // um ZIP na Área de Trabalho, sem os segredos, pra mandar pra quem vai ajudar
+        ToolStripMenuItem itemSuporte = new ToolStripMenuItem("Gerar pacote pra suporte", null, delegate {
+            Janela("/c title Pacote pra suporte & \"" + node + "\" scripts\\suporte.js & pause");
+        });
         // atualizar precisa do XIXICA desligado: desliga com educação e fecha o ícone; o
         // atualizador espera ele terminar e, no fim, oferece ligar de novo
         ToolStripMenuItem itemAtualizar = new ToolStripMenuItem("Atualizar o XIXICA", null, delegate {
@@ -106,8 +117,8 @@ public class XixicaBandeja : ApplicationContext
         ContextMenuStrip menu = new ContextMenuStrip();
         menu.Items.AddRange(new ToolStripItem[] {
             itemEstado, new ToolStripSeparator(),
-            itemPainel, itemLigar, itemDesligar, new ToolStripSeparator(),
-            itemLogs, itemConferir, itemAtualizar, new ToolStripSeparator(),
+            itemYoutube, itemPainel, itemLigar, itemDesligar, new ToolStripSeparator(),
+            itemLogs, itemConferir, itemSuporte, itemAtualizar, new ToolStripSeparator(),
             itemFechar });
 
         icone = new NotifyIcon();
@@ -118,7 +129,7 @@ public class XixicaBandeja : ApplicationContext
             MethodInfo mostrar = typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic);
             if (mostrar != null) mostrar.Invoke(icone, null);
         };
-        icone.BalloonTipClicked += delegate { if (cliqueAbreLog) AbrirLog("xixica.log"); };
+        icone.BalloonTipClicked += delegate { if (aoClicar != null) aoClicar(); };
         icone.Visible = true;
 
         relogio = new Timer();
@@ -155,7 +166,7 @@ public class XixicaBandeja : ApplicationContext
         }
         catch (Exception erro)
         {
-            cliqueAbreLog = false;
+            aoClicar = null;
             Balao("Não consegui ligar o XIXICA", "O Node.js está instalado? (" + erro.Message + ")", ToolTipIcon.Error);
             return;
         }
@@ -232,7 +243,7 @@ public class XixicaBandeja : ApplicationContext
         // vários avisos juntos viram uma notificação só (e no máximo uma a cada 10s)
         if (avisosPendentes.Count > 0 && (DateTime.Now - ultimoBalao).TotalSeconds > 10)
         {
-            cliqueAbreLog = true;
+            aoClicar = AbrirResumo;
             Balao("Aviso do XIXICA", Juntar(avisosPendentes), ToolTipIcon.Warning);
             avisosPendentes.Clear();
         }
@@ -250,8 +261,19 @@ public class XixicaBandeja : ApplicationContext
                 if (url.Success) painelUrl = url.Groups[1].Value;
                 estado = Estado.Ligado;
                 Atualizar();
-                cliqueAbreLog = false;
-                Balao("XIXICA ligado", "Entre numa call no Discord e use /tocar. Painel: " + painelUrl, ToolTipIcon.Info);
+                if (codigoYoutube != null)
+                {
+                    // esta notificação apagaria a do login, que chegou antes: lembra dele aqui
+                    aoClicar = FazerLoginDoYoutube;
+                    Balao("XIXICA ligado, mas falta o login do YouTube",
+                        "Clique aqui: abro a página do Google com o código " + codigoYoutube +
+                        " já copiado. É só colar (Ctrl+V) e entrar com a conta Google secundária.", ToolTipIcon.Warning);
+                }
+                else
+                {
+                    aoClicar = null;
+                    Balao("XIXICA ligado", "Entre numa call no Discord e use /tocar. Painel: " + painelUrl, ToolTipIcon.Info);
+                }
             }
             else if (linha.StartsWith("[erro]"))
             {
@@ -259,23 +281,37 @@ public class XixicaBandeja : ApplicationContext
                 if (estado == Estado.Ligando) errosAoLigar.Add(texto);
                 avisosPendentes.Add(texto);
             }
-            else if (linha.StartsWith("[youtube] C"))
+            else if (linha.StartsWith("[youtube]"))
             {
                 // primeira vez: o YouTube pede um login. O iniciar.js já abriu a página no
-                // navegador e copiou o código; a notificação mostra o código também.
+                // navegador e copiou o código. Aqui: a notificação (clicar nela abre de novo, com o
+                // código copiado de novo) e o item "Fazer o login do YouTube" no menu, pra quem perdeu.
+                Match endereco = Regex.Match(linha, @"https?://\S+");
+                if (endereco.Success) enderecoYoutube = endereco.Value;
                 Match codigo = Regex.Match(linha, @"digo: (\S+)");
                 if (codigo.Success)
                 {
-                    cliqueAbreLog = true;
+                    codigoYoutube = codigo.Groups[1].Value;
+                    itemYoutube.Text = "Fazer o login do YouTube (código " + codigoYoutube + ")";
+                    Atualizar();
+                    aoClicar = FazerLoginDoYoutube;
                     Balao("Falta um passo: o login do YouTube",
-                        "Abri a página no navegador. Digite o código " + codigo.Groups[1].Value +
-                        " (já copiado: Ctrl+V) e entre com a conta Google secundária.", ToolTipIcon.Warning);
+                        "Abri a página do Google no navegador, com o código " + codigoYoutube +
+                        " já copiado: cole (Ctrl+V) e entre com a conta Google secundária. Perdeu a página? Clique aqui.",
+                        ToolTipIcon.Warning);
                 }
+            }
+            else if (linha.Contains("Login do YouTube feito"))
+            {
+                codigoYoutube = null;
+                Atualizar();
+                aoClicar = null;
+                Balao("Login do YouTube feito", "O XIXICA já pode tocar. Não vai precisar fazer isso de novo.", ToolTipIcon.Info);
             }
             else if (linha.StartsWith("[novidade]"))
             {
                 // tem versão nova no GitHub
-                cliqueAbreLog = false;
+                aoClicar = null;
                 Balao("Tem uma versão nova do XIXICA", linha.Substring(10).Trim(), ToolTipIcon.Info);
             }
         }
@@ -289,6 +325,7 @@ public class XixicaBandeja : ApplicationContext
         estado = Estado.Desligado;
         prazoParaForcar = DateTime.MaxValue;
         avisosPendentes.Clear();
+        codigoYoutube = null; // o código vale só pra esta vez: ligando de novo, vem outro
         if (fecharDepois)
         {
             ExitThread();
@@ -297,12 +334,12 @@ public class XixicaBandeja : ApplicationContext
         Atualizar();
         if (desligarPedido)
         {
-            cliqueAbreLog = false;
+            aoClicar = null;
             Balao("XIXICA desligado", "Pra ligar de novo: clique no ícone > Ligar.", ToolTipIcon.Info);
             return;
         }
         // parou sem ninguém pedir: na hora de ligar (ex.: falta algo no .env) ou depois
-        cliqueAbreLog = true;
+        aoClicar = AbrirResumo;
         string detalhe = errosAoLigar.Count > 0 ? Juntar(errosAoLigar) : "Clique aqui pra ver o log.";
         Balao(anterior == Estado.Ligando ? "O XIXICA não ligou" : "O XIXICA parou", detalhe, ToolTipIcon.Error);
     }
@@ -316,6 +353,7 @@ public class XixicaBandeja : ApplicationContext
         icone.Text = "XIXICA (" + nome + ")";
         icone.Icon = estado == Estado.Ligado ? iconeLigado : estado == Estado.Desligado ? iconeDesligado : iconeLigando;
         itemPainel.Enabled = estado == Estado.Ligado;
+        itemYoutube.Visible = codigoYoutube != null && estado != Estado.Desligado;
         itemLigar.Visible = estado == Estado.Desligado;
         itemDesligar.Visible = estado == Estado.Ligando || estado == Estado.Ligado;
         itemFechar.Text = estado == Estado.Desligado ? "Fechar" : "Desligar e fechar";
@@ -383,6 +421,20 @@ public class XixicaBandeja : ApplicationContext
         return texto;
     }
 
+    // o login do YouTube, de novo: copia o código e abre a página do Google (quem perdeu a
+    // página, fechou o navegador ou copiou outra coisa por cima)
+    void FazerLoginDoYoutube()
+    {
+        if (codigoYoutube == null) return;
+        try { Clipboard.SetText(codigoYoutube); } catch (Exception) { }
+        Abrir(enderecoYoutube ?? "https://www.google.com/device");
+    }
+
+    void AbrirResumo()
+    {
+        AbrirLog("xixica.log");
+    }
+
     void Abrir(string alvo)
     {
         try
@@ -412,7 +464,7 @@ public class XixicaBandeja : ApplicationContext
         string caminho = Path.Combine(raiz, "logs", nome);
         if (!File.Exists(caminho))
         {
-            cliqueAbreLog = false;
+            aoClicar = null;
             Balao("Esse log ainda não existe", "Ele aparece depois que o XIXICA ligar.", ToolTipIcon.Info);
             return;
         }

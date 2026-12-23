@@ -111,12 +111,15 @@ Se o seu servidor não aparece na lista, é porque você não tem a permissão *
 
 Aperte Enter pra criar o atalho **XIXICA** na Área de Trabalho e no Menu Iniciar.
 
-Por último, em **"Ligar o XIXICA agora?"**, aperte Enter. Na primeira vez, o YouTube pede um login:
-- aparece uma caixa **amarela** com um código;
-- o XIXICA abre a página do Google no navegador e **já deixa o código copiado**;
+Por último, em **"Ligar o XIXICA agora?"**, aperte Enter. A janela preta já pode ser fechada: o XIXICA liga sem janela, e o ícone dele aparece perto do relógio (se não aparecer, olhe na setinha **^**).
+
+Na primeira vez, o YouTube pede um login. Em alguns segundos:
+- o navegador abre sozinho na página do Google, com o código **já copiado**;
 - cole o código na página (Ctrl+V) e entre com a sua **conta Google secundária**.
 
-Quando aparecer *"Login do YouTube feito e salvo"*, pronto: das próximas vezes ele não pede mais. Espere a mensagem **"Tudo ligado!"**.
+Aparece a notificação **"Login do YouTube feito"**: pronto, das próximas vezes ele não pede mais.
+
+Perdeu a página ou fechou o navegador sem querer? Clique no ícone do XIXICA e escolha **Fazer o login do YouTube**: ele abre a página de novo, com o código copiado de novo.
 
 ## 10. Tocar a primeira música
 
@@ -142,5 +145,6 @@ O bot só funciona enquanto o computador estiver ligado com o XIXICA aberto.
 ## Deu errado?
 
 1. Clique no ícone perto do relógio e escolha **Conferir instalação**. Ele testa tudo e diz, em português, o que está errado e como consertar.
-2. Veja os [problemas comuns](../README.md#problemas-comuns) no README.
-3. Pode rodar o **Instalar XIXICA.bat** de novo a qualquer hora: o que já estiver certo fica (é só apertar Enter), e ele refaz só o que faltar.
+2. Não resolveu? No mesmo ícone, escolha **Gerar pacote pra suporte**. Ele cria um arquivo na Área de Trabalho com o que alguém precisa pra descobrir o problema, **sem** o token, as senhas e o login do YouTube. Mande esse arquivo pra quem vai te ajudar (no Discord, por exemplo).
+3. Veja os [problemas comuns](../README.md#problemas-comuns) no README.
+4. Pode rodar o **Instalar XIXICA.bat** de novo a qualquer hora: o que já estiver certo fica (é só apertar Enter), e ele refaz só o que faltar.
