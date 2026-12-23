@@ -14,7 +14,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, st
 import { connect } from 'node:net';
 import { createInterface } from 'node:readline';
 import {
-  ARQUIVO_JAR, ARQUIVO_YML, JAVA, PORTATIL, RAIZ, VERSAO_LAVALINK, baixarLavalink, criarYml, dependenciasEmDia, gerarSenha,
+  ARQUIVO_JAR, ARQUIVO_YML, JAVA, PORTATIL, RAIZ, VERSAO_LAVALINK, atualizarPluginsDoYml, baixarLavalink, criarYml, dependenciasEmDia, gerarSenha,
   gravarEnv, gravarSenhaNoYml, rodarNpmInstall, salvarRefreshToken, senhaDoYml, tokenDaLinha, ultimaRelease, versaoMaisNova,
   versaoPortatil,
 } from './comum.js';
@@ -349,6 +349,15 @@ async function consertarInstalacao() {
     // senhas diferentes nos dois arquivos: o bot não conectaria. Vale a do .env.
     gravarSenhaNoYml(process.env.LAVALINK_PASSWORD);
     dizer('lavalink', 'A senha do lavalink/application.yml estava diferente da do .env: igualei as duas.');
+  }
+  // a versão nova do plugin do YouTube que veio com uma atualização do XIXICA (ver atualizarPluginsDoYml)
+  const curta = (versao) => (versao.length > 12 ? versao.slice(0, 7) : versao); // as de commit são enormes
+  const plugins = atualizarPluginsDoYml();
+  for (const { nome, de, para } of plugins.trocados) {
+    dizer('lavalink', `Atualizei o ${nome} (${curta(de)} → ${curta(para)}): é a versão que veio com esta versão do XIXICA.`);
+  }
+  for (const nome of plugins.mantidos) {
+    dizer('lavalink', `O ${nome} está numa versão que você escolheu à mão no lavalink/application.yml: deixei como está.`);
   }
   return true;
 }

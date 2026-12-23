@@ -8,8 +8,10 @@ server:
 
 lavalink:
   plugins:
-    # Plugin de YouTube. Para atualizar, troque a versão pela última em:
-    # https://github.com/lavalink-devs/youtube-source/releases
+    # Plugin de YouTube. Releases: https://github.com/lavalink-devs/youtube-source/releases
+    # Esta é a versão que vem com o XIXICA: ao ligar, ele copia as versões dos plugins daqui pro
+    # application.yml de cada instalação (é assim que uma versão nova do XIXICA conserta o YouTube
+    # pra todo mundo). Pra trocar só na sua instalação, troque no application.yml: o XIXICA respeita.
     # Versão "snapshot" (commit de 17/09/2026): tem a correção do client TV
     # ("The page needs to be reloaded") que ainda não saiu na 1.18.2.
     # Quando sair uma versão nova (1.18.3+), volte pro formato "1.18.x" com snapshot: false

@@ -4,9 +4,9 @@
 // Nenhuma função daqui mostra segredos (token, senhas): no máximo diz se estão certos.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const RAIZ = fileURLToPath(new URL('..', import.meta.url));
@@ -131,6 +131,85 @@ export function gravarSenhaNoYml(senha) {
 export function criarYml(senha) {
   writeFileSync(ARQUIVO_YML, readFileSync(`${PASTA_LAVALINK}/application.example.yml`, 'utf8'));
   gravarSenhaNoYml(senha);
+}
+
+// ---------- as versões dos plugins (o do YouTube) ----------
+// Quando o YouTube muda, o conserto quase sempre é uma versão nova do plugin do YouTube. Ela vem
+// no application.example.yml de cada versão do XIXICA, mas o application.yml de quem já instalou
+// fica de fora da atualização (tem a senha e o login do YouTube). Por isso, ao ligar, o XIXICA
+// troca só as linhas das versões dos plugins pelas do modelo.
+// Quem trocou a versão à mão (o README ensina, pra quando o YouTube quebra antes de sair uma
+// versão nova do XIXICA) não é desfeito: o XIXICA anota a última versão que ele mesmo pôs
+// (dados/plugins-do-lavalink.json) e, se a do application.yml for outra, a escolha é da pessoa.
+
+// - dependency: "grupo:nome:versão"  ->  [linha, início, grupo:nome, nome, versão, resto]
+const DEPENDENCIA = /^(\s*-\s*dependency:\s*["']?)([\w.-]+:([\w.-]+)):([\w.-]+)(["']?.*)$/;
+const SNAPSHOT = /^(\s*snapshot:\s*)(true|false)\b/;
+
+// { 'grupo:nome': { versao, snapshot: 'true' | 'false' | null } }
+function pluginsDoTexto(texto) {
+  const plugins = {};
+  const linhas = texto.split(/\r?\n/);
+  linhas.forEach((linha, i) => {
+    const achou = linha.match(DEPENDENCIA);
+    if (achou) plugins[achou[2]] = { versao: achou[4], snapshot: linhas[i + 1]?.match(SNAPSHOT)?.[2] ?? null };
+  });
+  return plugins;
+}
+
+// Iguala as versões dos plugins do application.yml (texto) às do modelo. aplicados: a última
+// versão que o XIXICA pôs em cada plugin. Devolve o texto novo, o que foi trocado
+// ([{ nome, de, para }]), o que ficou porque a pessoa escolheu à mão ([nomes]) e o registro novo.
+// Só mexe nos plugins que já estão nos dois (não põe nem tira plugin nenhum).
+export function igualarPlugins(yml, modelo, aplicados = {}) {
+  const doModelo = pluginsDoTexto(modelo);
+  const linhas = yml.split(/\r?\n/);
+  const trocados = [];
+  const mantidos = [];
+  const registro = { ...aplicados };
+  for (let i = 0; i < linhas.length; i++) {
+    const achou = linhas[i].match(DEPENDENCIA);
+    const novo = achou && doModelo[achou[2]];
+    if (!novo) continue;
+    const [, inicio, completo, nome, versao, resto] = achou;
+    if (versao === novo.versao) {
+      registro[completo] = versao;
+      continue;
+    }
+    if (registro[completo] && registro[completo] !== versao) {
+      mantidos.push(nome);
+      continue;
+    }
+    linhas[i] = `${inicio}${completo}:${novo.versao}${resto}`;
+    // a versão e o "snapshot" andam juntos (um commit precisa de true; uma versão 1.x, de false)
+    if (novo.snapshot && SNAPSHOT.test(linhas[i + 1] ?? '')) linhas[i + 1] = linhas[i + 1].replace(SNAPSHOT, `$1${novo.snapshot}`);
+    registro[completo] = novo.versao;
+    trocados.push({ nome, de: versao, para: novo.versao });
+  }
+  return { texto: linhas.join(yml.includes('\r\n') ? '\r\n' : '\n'), trocados, mantidos, registro };
+}
+
+// O mesmo, nos arquivos de verdade. O arquivo do plugin velho (lavalink/plugins/nome-versão.jar)
+// é apagado, pra nunca ficarem duas versões do mesmo plugin; o Lavalink baixa a nova ao ligar.
+const ARQUIVO_PLUGINS = `${RAIZ}dados/plugins-do-lavalink.json`;
+export function atualizarPluginsDoYml() {
+  const modelo = `${PASTA_LAVALINK}/application.example.yml`;
+  if (!existsSync(ARQUIVO_YML) || !existsSync(modelo)) return { trocados: [], mantidos: [] };
+  let aplicados = {};
+  try {
+    aplicados = JSON.parse(readFileSync(ARQUIVO_PLUGINS, 'utf8'));
+  } catch {
+    // primeira vez: sem registro, o que está no application.yml conta como do XIXICA
+  }
+  const yml = readFileSync(ARQUIVO_YML, 'utf8');
+  const resultado = igualarPlugins(yml, readFileSync(modelo, 'utf8'), aplicados);
+  if (resultado.texto !== yml) writeFileSync(ARQUIVO_YML, resultado.texto);
+  for (const { nome, de } of resultado.trocados) rmSync(`${PASTA_LAVALINK}/plugins/${nome}-${de}.jar`, { force: true });
+  if (JSON.stringify(resultado.registro) !== JSON.stringify(aplicados)) {
+    mkdirSync(dirname(ARQUIVO_PLUGINS), { recursive: true });
+    writeFileSync(ARQUIVO_PLUGINS, `${JSON.stringify(resultado.registro, null, 2)}\n`);
+  }
+  return resultado;
 }
 
 // o login do YouTube já foi salvo no application.yml? (a linha refreshToken sem "#")

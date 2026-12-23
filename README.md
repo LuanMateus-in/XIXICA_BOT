@@ -189,7 +189,8 @@ Dois cliques no `Desinstalar XIXICA.bat`. Antes de apagar qualquer coisa, ele mo
 Antes de ligar, o XIXICA confere e conserta o que não precisa de ninguém pra decidir:
 - dependências faltando ou desatualizadas: roda o `npm install`;
 - `Lavalink.jar` faltando: baixa;
-- `lavalink/application.yml` faltando, ou com uma senha diferente da do `.env`: cria ou iguala.
+- `lavalink/application.yml` faltando, ou com uma senha diferente da do `.env`: cria ou iguala;
+- uma versão nova do plugin do YouTube que veio com uma atualização: troca a versão no `application.yml` (o resto do arquivo, com a senha e o login do YouTube, fica). Se você trocou a versão à mão, ele respeita a sua escolha.
 
 E se o build do painel falhar, avisa com destaque (inclusive na notificação), em vez de deixar o painel em branco.
 
@@ -320,6 +321,8 @@ A versão portátil é montada e publicada pelo GitHub Actions (`.github/workflo
 3. Em alguns minutos, a Release `v1.1.0` aparece na página de Releases com o `XIXICA-portatil.zip`. O texto dela tem as instruções pra quem baixa (`.github/release-notas.md`) e a lista dos commits desde a versão anterior. Se um teste falhar, nada é publicado.
 4. O link de download do topo deste README passa a baixar a versão nova sozinho, e quem já tem o XIXICA recebe um aviso de versão nova ao ligar.
 
+**Se o YouTube quebrou:** troque a versão do plugin do YouTube no `lavalink/application.example.yml` (veja os [releases do youtube-source](https://github.com/lavalink-devs/youtube-source/releases)) e publique uma versão nova. Quem atualizar recebe o plugin novo sozinho: ao ligar, o XIXICA copia a versão do modelo pro `application.yml` de cada instalação.
+
 A tag tem que ser igual à versão do `package.json`. Pra montar o ZIP aqui mesmo, sem publicar: `npm run empacotar` (sai em `pacote/`, fora do git; precisa de Windows).
 
 ## Problemas comuns
@@ -333,7 +336,8 @@ O painel agora explica o que aconteceu: espere uns segundos e ele mostra a mensa
 
 **"Não consegui tocar ..." ou o YouTube recusando tudo.**
 Abra o `logs/lavalink.log` e procure linhas `Client [...] failed:`. O YouTube muda com frequência; o que costuma resolver:
-- Atualizar o plugin do YouTube: a versão fica no `lavalink/application.yml`, veja os [releases do youtube-source](https://github.com/lavalink-devs/youtube-source/releases).
+- Atualizar o XIXICA (`Atualizar XIXICA.bat`): quando o YouTube quebra, a correção costuma vir numa versão nova, com o plugin do YouTube atualizado, e o XIXICA troca a versão sozinho ao ligar.
+- Se ainda não saiu versão nova: troque você mesmo a versão do plugin no `lavalink/application.yml` (veja os [releases do youtube-source](https://github.com/lavalink-devs/youtube-source/releases)). O XIXICA anota a versão que ele pôs e não desfaz a sua troca.
 - Refazer o login do YouTube: no `lavalink/application.yml`, apague a linha `refreshToken` (ou ponha um `#` na frente) e ligue de novo.
 
 **O login do painel dá erro 400.**
@@ -403,7 +407,8 @@ lavalink/             Lavalink.jar + application.yml (criados sozinhos; ficam fo
 dados/                criada sozinha, fora do git: os logins do painel (sessoes.json; apagar = deslogar
                       todo mundo), os modos (preferencias.json), o histórico (historico.json) e o
                       registro dos comandos enviados ao Discord (comandos.json) e qual mensagem
-                      tem o link do painel (links-do-painel.json)
+                      tem o link do painel (links-do-painel.json), e a última versão dos plugins
+                      do Lavalink que o XIXICA pôs no application.yml (plugins-do-lavalink.json)
 testes/               os testes (npm test)
 docs/
   SPOTIFY.md          guia pra ligar os links do Spotify (opcional)
