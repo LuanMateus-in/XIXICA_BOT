@@ -135,7 +135,7 @@ O bot entra na call, toca, e manda no chat o link do painel.
 - **Pra ligar:** use o atalho **XIXICA**. Ele liga sem janela, e um ícone aparece perto do relógio (se não aparecer, olhe na setinha **^**).
 - **Pra desligar, abrir o painel ou ver se está tudo certo:** clique nesse ícone.
 - **Pra atualizar:** dois cliques no **Atualizar XIXICA.bat** (ou **Atualizar o XIXICA**, no ícone). As suas configurações ficam.
-- **Pra desinstalar:** dois cliques no **Desinstalar XIXICA.bat**. Antes de apagar, ele mostra o que vai e o que não vai ser apagado (o bot no Discord, por exemplo, continua lá), e pergunta. No fim, explica como tirar o resto, se você quiser.
+- **Pra desinstalar:** dois cliques no **Desinstalar XIXICA.bat**. Antes de apagar, ele mostra o que vai e o que não vai ser apagado (o bot no Discord, por exemplo, continua lá), e pergunta. No fim, explica como tirar o resto, se você quiser. Se ele guardar uma cópia das configurações e você instalar de novo depois, o instalador acha a cópia sozinho: volta o mesmo bot, sem refazer nada.
 
 O bot só funciona enquanto o computador estiver ligado com o XIXICA aberto.
 

@@ -6,11 +6,12 @@
 // Pode rodar de novo quando quiser: o que já está certo é mantido (Enter = manter).
 // Nunca mostra segredos: o que é digitado neles aparece como ****.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { cpSync, existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
-  ARQUIVO_JAR, ARQUIVO_YML, JAVA_MINIMO, NODE_MINIMO, RAIZ, VERSAO_LAVALINK, baixarLavalink, cor, criarYml,
-  dependenciasEmDia, discord, enderecoDeRetorno, existePrograma, gerarSenha, gravarEnv, gravarSenhaNoYml, lerEnv,
+  ARQUIVO_ENV, ARQUIVO_JAR, ARQUIVO_YML, ITENS_DA_COPIA, JAVA_MINIMO, NODE_MINIMO, RAIZ, VERSAO_LAVALINK, baixarLavalink,
+  copiasGuardadas, cor, criarYml, dependenciasEmDia, discord, enderecoDeRetorno, existePrograma, gerarSenha, gravarEnv, gravarSenhaNoYml, lerEnv,
   PORTATIL, linkDeConvite, ngrokTemConta, rodarNpmInstall, secretValido, senhaDoYml, versaoDoJava, versaoDoNode, versaoPortatil,
 } from './comum.js';
 
@@ -150,6 +151,26 @@ console.log(cor.negrito('\n🐝 Instalação do XIXICA'));
 console.log(cor.apagado('   Vou fazer sozinho o que der e perguntar só o que precisa (uns 3 valores do Discord).'));
 console.log(cor.apagado('   Pode rodar de novo quando quiser: o que já estiver certo fica (Enter mantém).'));
 tirarAvisoDoWindows();
+
+// Instalando de novo depois de desinstalar: o desinstalador pode ter guardado uma cópia das
+// configurações em Documentos. Com ela volta o mesmo bot, o login do YouTube e o histórico, e o
+// resto da instalação vira só apertar Enter.
+let copiaUsada = null;
+if (!existsSync(ARQUIVO_ENV)) {
+  const [copia] = copiasGuardadas();
+  if (copia) {
+    console.log('');
+    explicar(`Achei uma cópia das suas configurações (de ${copia.data}), feita quando o XIXICA foi desinstalado:`);
+    explicar(`  ${copia.pasta}`);
+    if (await confirmar('Usar ela? Volta o mesmo bot, o login do YouTube e o histórico.')) {
+      for (const item of ITENS_DA_COPIA) {
+        if (existsSync(join(copia.pasta, item))) cpSync(join(copia.pasta, item), RAIZ + item, { recursive: true });
+      }
+      ok('Configurações de volta: daqui pra frente, o que já estiver certo é só apertar Enter');
+      copiaUsada = copia.pasta;
+    }
+  }
+}
 const env = lerEnv();
 
 // ---------- 1. programas ----------
@@ -339,12 +360,17 @@ if (atual && !(await confirmar(`O painel abre em ${atual}. Mudar?`, false))) {
 
 // o endereço de retorno do login: precisa ser cadastrado na mão (o Discord não deixa fazer por fora)
 const retorno = enderecoDeRetorno(painelUrl);
-explicar('');
-explicar('Falta cadastrar o endereço de volta do login no Discord (sem isso, o login dá erro):');
-console.log(`   ${cor.negrito(retorno)}${copiar(retorno) ? cor.apagado('  (já copiado: é só colar com Ctrl+V)') : ''}`);
-explicar('Na página que vou abrir: em "Redirects", clique em "Add Redirect", cole, e clique em "Save Changes" no rodapé.');
-abrir(paginaOauth);
-await perguntar('Aperte Enter quando tiver salvo.');
+if (copiaUsada && painelUrl === atual) {
+  // veio da cópia, com o mesmo painel: já foi cadastrado na instalação anterior
+  ok(`Endereço de volta do login: o mesmo de antes, já cadastrado no Discord (${retorno})`);
+} else {
+  explicar('');
+  explicar('Falta cadastrar o endereço de volta do login no Discord (sem isso, o login dá erro):');
+  console.log(`   ${cor.negrito(retorno)}${copiar(retorno) ? cor.apagado('  (já copiado: é só colar com Ctrl+V)') : ''}`);
+  explicar('Na página que vou abrir: em "Redirects", clique em "Add Redirect", cole, e clique em "Save Changes" no rodapé.');
+  abrir(paginaOauth);
+  await perguntar('Aperte Enter quando tiver salvo.');
+}
 
 // ---------- 5. o bot no servidor ----------
 titulo('O bot no seu servidor');
@@ -381,6 +407,13 @@ if (WINDOWS) {
 
 // ---------- pronto ----------
 console.log(`\n${cor.verde(cor.negrito('Pronto! O XIXICA está instalado.'))}`);
+if (copiaUsada) {
+  explicar('A cópia das configurações em Documentos já foi usada, e ela tem o token do bot.');
+  if (await confirmar('Apagar a cópia?')) {
+    rmSync(copiaUsada, { recursive: true, force: true });
+    ok('Cópia apagada');
+  }
+}
 explicar('Na primeira vez, ligue com esta janela: o YouTube pede um login (use uma conta Google');
 explicar('secundária), e o link e o código aparecem aqui. Depois disso, o login fica salvo sozinho.');
 if (await confirmar('Ligar o XIXICA agora?')) {

@@ -4,7 +4,9 @@
 // Nenhuma função daqui mostra segredos (token, senhas): no máximo diz se estão certos.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const RAIZ = fileURLToPath(new URL('..', import.meta.url));
@@ -301,3 +303,35 @@ export const linkDeConvite = (clientId) =>
 
 // o endereço que precisa estar cadastrado em OAuth2 > Redirects no Developer Portal
 export const enderecoDeRetorno = (painelUrl) => `${painelUrl.replace(/\/+$/, '')}/auth/callback`;
+
+// ---------- a cópia das configurações (desinstalar e instalar de novo) ----------
+
+// as pastas do Windows (Área de Trabalho, Menu Iniciar, Documentos), onde quer que estejam (OneDrive...)
+export function pastaDoWindows(nome) {
+  if (process.platform !== 'win32') return null;
+  const resultado = spawnSync('powershell', ['-NoProfile', '-Command', `[Environment]::GetFolderPath('${nome}')`], { encoding: 'utf8' });
+  return resultado.stdout?.trim() || null;
+}
+
+// O que o desinstalador guarda, pra instalar de novo sem refazer o bot: as configurações, o login
+// do YouTube, o histórico e os temas.
+export const ITENS_DA_COPIA = ['.env', 'lavalink/application.yml', 'dados', 'temas'];
+// a cópia fica em Documentos (ou na pasta do usuário), numa pasta XIXICA-backup-AAAA-MM-DD
+export const lugaresDaCopia = () => [...new Set([pastaDoWindows('MyDocuments'), homedir()].filter(Boolean))];
+export const NOME_DA_COPIA = /^XIXICA-backup-(\d{4})-(\d{2})-(\d{2})(-\d+)?$/;
+
+// As cópias guardadas pelo desinstalador (as que têm o .env), da mais nova pra mais velha:
+// [{ pasta, data: 'DD/MM/AAAA' }].
+export function copiasGuardadas() {
+  const copias = [];
+  for (const lugar of lugaresDaCopia()) {
+    let nomes = [];
+    try { nomes = readdirSync(lugar); } catch { continue; }
+    for (const nome of nomes) {
+      const data = nome.match(NOME_DA_COPIA);
+      const pasta = join(lugar, nome);
+      if (data && existsSync(join(pasta, '.env'))) copias.push({ pasta, data: `${data[3]}/${data[2]}/${data[1]}`, quando: statSync(pasta).mtimeMs });
+    }
+  }
+  return copias.sort((a, b) => b.quando - a.quando).map(({ pasta, data }) => ({ pasta, data }));
+}

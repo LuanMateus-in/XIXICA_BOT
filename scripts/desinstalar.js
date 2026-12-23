@@ -12,7 +12,9 @@ import { connect } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { PORTATIL, RAIZ, arquivoDoNgrok, cor, existePrograma, lerEnv, temRefreshToken } from './comum.js';
+import {
+  ITENS_DA_COPIA, PORTATIL, RAIZ, arquivoDoNgrok, cor, existePrograma, lerEnv, pastaDoWindows, temRefreshToken,
+} from './comum.js';
 
 const WINDOWS = process.platform === 'win32';
 const PASTA = RAIZ.replace(/[\\/]+$/, '');
@@ -47,12 +49,6 @@ async function perguntar(pergunta) {
 async function confirmar(pergunta, padrao = true) {
   const resposta = (await perguntar(`${pergunta} ${padrao ? '(S/n)' : '(s/N)'}`)).toLowerCase();
   return resposta ? resposta.startsWith('s') : padrao;
-}
-
-// as pastas do Windows (Área de Trabalho, Menu Iniciar, Documentos), onde quer que estejam (OneDrive...)
-function pastaDoWindows(nome) {
-  const resultado = spawnSync('powershell', ['-NoProfile', '-Command', `[Environment]::GetFolderPath('${nome}')`], { encoding: 'utf8' });
-  return resultado.stdout?.trim() || null;
 }
 
 const portaEmUso = (porta) =>
@@ -130,18 +126,15 @@ function atalhosDestaPasta() {
   });
 }
 
-// O que vale guardar pra instalar de novo sem refazer o bot: as configurações, o login do
-// YouTube, o histórico e os temas.
-const GUARDAR = ['.env', 'lavalink/application.yml', 'dados', 'temas'];
-
+// A cópia que o instalador acha sozinho, se a pessoa instalar de novo (copiasGuardadas, no comum.js).
 function guardarCopia() {
   const hoje = new Date().toISOString().slice(0, 10);
-  let base = (WINDOWS && pastaDoWindows('MyDocuments')) || homedir();
+  let base = pastaDoWindows('MyDocuments') || homedir();
   if (`${base}\\`.toLowerCase().startsWith(`${PASTA}\\`.toLowerCase())) base = homedir(); // a cópia não pode ficar dentro do que vai ser apagado
   let destino = join(base, `XIXICA-backup-${hoje}`);
   for (let n = 2; existsSync(destino); n++) destino = join(base, `XIXICA-backup-${hoje}-${n}`);
   mkdirSync(destino, { recursive: true });
-  for (const item of GUARDAR) {
+  for (const item of ITENS_DA_COPIA) {
     if (existsSync(RAIZ + item)) cpSync(RAIZ + item, join(destino, item), { recursive: true });
   }
   writeFileSync(join(destino, 'LEIA-ME.txt'), [
@@ -150,10 +143,12 @@ function guardarCopia() {
     'ATENÇÃO: o arquivo .env tem o token e o Client Secret do bot. São segredos:',
     'não mande esta pasta pra ninguém. Apague quando não precisar mais.',
     '',
-    'Pra instalar de novo com tudo como estava:',
-    '1. Baixe e extraia o XIXICA de novo.',
-    '2. Copie tudo desta pasta pra dentro da pasta nova do XIXICA (aceite substituir).',
-    '3. Dois cliques no "Instalar XIXICA.bat": é só ir apertando Enter.',
+    'Pra instalar de novo com tudo como estava: baixe e extraia o XIXICA de novo e dê dois',
+    'cliques no "Instalar XIXICA.bat". Ele acha esta cópia sozinho e pergunta se é pra usar:',
+    'é só deixar esta pasta aqui, com este nome.',
+    '',
+    'Se preferir fazer à mão: copie tudo desta pasta pra dentro da pasta nova do XIXICA (aceite',
+    'substituir) e depois rode o "Instalar XIXICA.bat".',
     '',
   ].join('\r\n'));
   return destino;
@@ -268,7 +263,8 @@ try {
     } else {
       explicar('');
       explicar('Uma cópia das configurações deixa você instalar de novo depois sem refazer o bot');
-      explicar('(o token, o login do YouTube, o histórico). Ela fica em Documentos.');
+      explicar('(o token, o login do YouTube, o histórico). Ela fica em Documentos, e o instalador');
+      explicar('acha ela sozinho se você instalar de novo.');
       const copia = (await confirmar('Guardar uma cópia das configurações?', false)) ? guardarCopia() : null;
       if (copia) ok(`Cópia guardada em ${copia}`);
       let ngrokFica = temNgrok;

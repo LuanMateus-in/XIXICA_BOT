@@ -172,7 +172,7 @@ Dois cliques no `Desinstalar XIXICA.bat`. Antes de apagar qualquer coisa, ele mo
 
 **Apaga:** a pasta do XIXICA inteira (o bot, o Lavalink, o login do YouTube, o histórico e os logs) e os atalhos da Área de Trabalho e do Menu Iniciar. Se o XIXICA estiver ligado, ele desliga antes (o bot avisa no chat e sai das calls).
 
-**Oferece:** guardar uma cópia das configurações em Documentos (pra instalar de novo sem refazer o bot) e desinstalar o ngrok, se você não usa ele pra mais nada.
+**Oferece:** guardar uma cópia das configurações em Documentos e desinstalar o ngrok, se você não usa ele pra mais nada. Se você instalar de novo depois, o instalador acha a cópia sozinho e pergunta se é pra usar: volta o mesmo bot, o login do YouTube e o histórico, e o resto é só apertar Enter. No fim, ele oferece apagar a cópia (ela tem o token).
 
 **Não apaga** (e explica no fim como tirar, se quiser):
 - **o bot no Discord**: o app continua no Developer Portal e nos servidores, só que offline. Pra apagar de vez: no Developer Portal, **Excluir aplicativo** (*Delete App*);
